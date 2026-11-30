@@ -294,12 +294,17 @@ async function CommandCenterContent() {
     const cashAccount = tb.accounts.find((a) => a.code === "1000");
     const cashAlreadyFunded = cashAccount !== undefined && toNum(cashAccount.balance) !== 0;
 
+    // Steps point at the bulk-import surface where one exists — a new
+    // company pastes a spreadsheet instead of keying rows one by one.
+    // Steps for switched-off modules (Settings → Modules) are dropped:
+    // a company without HR never needs an employee roster.
+    const off = new Set(company.disabledModules ?? []);
     setupSteps = [
       { label: "Create your first project", href: "/projects", done: projects.length > 0 },
-      { label: "Add your team", href: "/hr/employees", done: employeeCount > 0 },
-      { label: "Add materials or import CSV", href: "/materials", done: materialCount > 0 },
-      { label: "Add your suppliers", href: "/suppliers", done: supplierCount > 0 },
-      { label: "Add your customers", href: "/customers", done: customerCount > 0 },
+      ...(off.has("hr") ? [] : [{ label: "Add your team", href: "/hr/employees", done: employeeCount > 0 }]),
+      { label: "Import your materials", href: "/onboarding?import=items", done: materialCount > 0 },
+      { label: "Import your suppliers", href: "/onboarding?import=suppliers", done: supplierCount > 0 },
+      ...(off.has("sales") ? [] : [{ label: "Import your customers", href: "/onboarding?import=customers", done: customerCount > 0 }]),
       { label: "Set opening bank balance", href: "/gl", done: openingCash !== null || cashAlreadyFunded },
       { label: "Load opening stock", href: "/stock", done: stockLocationItemCount > 0 },
     ];

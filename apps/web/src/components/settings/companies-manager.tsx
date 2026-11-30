@@ -80,6 +80,7 @@ export function CompaniesManager({
     name: "",
     code: "",
     businessType: "",
+    modulePreset: "",
     parentCompanyId: "",
     currency: "INR",
     gstin: "",
@@ -112,6 +113,7 @@ export function CompaniesManager({
           name: form.name.trim(),
           code: form.code.trim() || null,
           businessType: form.businessType.trim() || null,
+          modulePreset: form.modulePreset || null,
           parentCompanyId: form.parentCompanyId || null,
           currency: form.currency,
           gstin: form.gstin.trim() || null,
@@ -125,7 +127,7 @@ export function CompaniesManager({
       if (!res.ok) throw new Error(data.error ?? "Failed to create company");
       toast.success("Company created");
       setCreating(false);
-      setForm({ name: "", code: "", businessType: "", parentCompanyId: "", currency: "INR", gstin: "", pan: "", address: "", lat: null, lng: null });
+      setForm({ name: "", code: "", businessType: "", modulePreset: "", parentCompanyId: "", currency: "INR", gstin: "", pan: "", address: "", lat: null, lng: null });
       router.refresh();
     } catch (err: unknown) {
       toast.error((err instanceof Error ? err.message : "Failed"));
@@ -489,6 +491,22 @@ export function CompaniesManager({
           <div className="space-y-1.5">
             <Label>Business Type</Label>
             <Input aria-label="Business type" value={form.businessType} onChange={(e) => setForm((f) => ({ ...f, businessType: e.target.value }))} placeholder="Rice Milling & Export, Real Estate…" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="cc-module-preset">What will this company use Nirman for?</Label>
+            <select
+              id="cc-module-preset"
+              aria-label="Module preset"
+              value={form.modulePreset}
+              onChange={(e) => setForm((f) => ({ ...f, modulePreset: e.target.value }))}
+              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+            >
+              <option value="">Everything — decide later</option>
+              <option value="CONTRACTOR">Construction contracting — sites, labour, plant</option>
+              <option value="DEVELOPER">Real-estate development — unit sales + construction</option>
+              <option value="TRADER">Material trading — buy, stock, sell</option>
+            </select>
+            <p className="text-caption text-muted-foreground">Starts the company with only the modules that kind of business needs — sales, HR, vehicles and the rest stay hidden until the owner turns them on in Settings → Modules.</p>
           </div>
           <div className="space-y-1.5">
             <Label>Document Code</Label>

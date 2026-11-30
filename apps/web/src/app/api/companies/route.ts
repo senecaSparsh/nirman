@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { prisma } from "@nirman/db";
 import { seedCompanyDefaults } from "@nirman/services";
 import { apiHandler, getManageableCompanyIds, json, requirePermission } from "@/lib/server";
-import { PERM } from "@/lib/roles";
+import { OPTIONAL_MODULE_KEYS, MODULE_PRESETS,  PERM } from "@/lib/roles";
 import { z } from "zod";
 import { gstinSchema, panSchema } from "@/lib/schemas";
 
@@ -21,6 +21,8 @@ const companyCreateSchema = z.object({
   geoRadius: z.coerce.number().int().min(10).max(50000).optional().nullable(),
   currency: z.string().default("INR"),
   businessType: z.string().optional().nullable(),
+  // Starting module set — the owner can refine later in Settings → Modules.
+  modulePreset: z.enum(["CONTRACTOR", "DEVELOPER", "TRADER"]).optional().nullable(),
   parentCompanyId: z.string().optional().nullable(),
 });
 
@@ -116,6 +118,9 @@ export const POST = apiHandler(async (req: NextRequest) => {
         geoRadius: data.geoRadius ?? null,
         currency: data.currency,
         businessType: data.businessType ?? null,
+        disabledModules: data.modulePreset
+          ? OPTIONAL_MODULE_KEYS.filter((k) => !(MODULE_PRESETS[data.modulePreset as keyof typeof MODULE_PRESETS] ?? []).includes(k))
+          : [],
         parentCompanyId: data.parentCompanyId ?? null,
         // The creator becomes an OWNER of the new company.
         // Skip only in dev-bypass mode where the user is the synthetic "dev" fallback.
