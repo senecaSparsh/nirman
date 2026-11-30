@@ -14,6 +14,7 @@ export function EnquiryForm({
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [notes, setNotes] = useState("");
+  const [website, setWebsite] = useState(""); // honeypot — humans never see or fill this
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState("");
@@ -36,6 +37,7 @@ export function EnquiryForm({
           name: name.trim(),
           phone: phone.trim(),
           notes: notes.trim() || `Enquiry via public properties page — ${projectName}`,
+          website,
         }),
       });
       const data = await res.json();
@@ -63,6 +65,18 @@ export function EnquiryForm({
       <input aria-label="Your name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" className={input} required />
       <input aria-label="Phone number" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone number" inputMode="tel" className={input} required />
       <textarea aria-label="Any question?" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Any question? (optional)" rows={2} className={input} />
+      {/* Honeypot — off-screen so humans never fill it; the server treats any
+          value as a bot and pretends success without creating a lead. */}
+      <input
+        aria-hidden="true"
+        tabIndex={-1}
+        autoComplete="off"
+        name="website"
+        value={website}
+        onChange={(e) => setWebsite(e.target.value)}
+        className="absolute -left-[9999px] h-0 w-0 opacity-0"
+        placeholder="Website"
+      />
       {error && <p className="text-xs text-red-600">{error}</p>}
       <button type="submit" disabled={saving} className="w-full rounded-md bg-emerald-600 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">
         {saving ? "Sending…" : "Request callback"}

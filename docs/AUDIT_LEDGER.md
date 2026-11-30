@@ -652,3 +652,17 @@ PO lines, not supplier-invoice lines.
   The deeper question — what happens to supplier-payment math when an
   outbound cheque bounces — remains the parked office-side item.
 - **Clean:** escrow statement already handles cheque statuses.
+
+## 2026-11-26 (outward-face, cont.) — Public properties page — mostly clean
+
+- **Checked & cleared:** per-company gating (unlisted companies 404),
+  RERA number shown per project when present, enquiry API validates
+  server-side, resolves the unit's project itself rather than trusting
+  the client, dedupes repeat enquiries within 24h, honeypot-aware.
+- **Defect fixed:** the honeypot was inert — the server checked a
+  `website` field the form never rendered, so no bot could ever trigger
+  it. The trap input now exists (off-screen, tabindex -1) and rides the
+  payload. Bots filling it get a pretend-success and no lead is created.
+- **Flagged, not changed:** asking price displays without GST disclosure
+  (ex/incl ambiguous to a buyer) — same family as the carpet-area
+  question; both are data-semantics decisions for the board.
