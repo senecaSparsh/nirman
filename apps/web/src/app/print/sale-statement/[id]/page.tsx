@@ -68,13 +68,15 @@ export default async function SaleStatementPage({
 
   const items = sale.paymentSchedule?.items ?? [];
   const scheduleTotal = items.reduce((s, i) => s + toNum(i.totalAmount), 0);
-  const clearedPayments = sale.payments.filter((p) => p.status !== "VOID" && p.chequeStatus !== "PENDING" && p.chequeStatus !== "BOUNCED");
+  // Same rule as the receipt, the portal and the sale-dues library: VOID and
+  // BOUNCED never count; a pending cheque does (instrument in hand).
+  const clearedPayments = sale.payments.filter((p) => p.status !== "VOID" && p.chequeStatus !== "BOUNCED");
   const totalPaid = clearedPayments.reduce((s, p) => s + toNum(p.amount) - toNum(p.interestAmount), 0);
   const totalAccrued = items.reduce(
     (s, i) => s + (i.status === "PAID" || i.status === "WAIVED" ? 0 : Number(computeLateInterest({ totalAmount: i.totalAmount, paidAmount: i.paidAmount, dueDate: i.dueDate })?.interest ?? 0)),
     0,
   );
-  const balanceDue = Math.max(0, scheduleTotal > 0 ? scheduleTotal - totalPaid : toNum(sale.salePrice) + toNum(sale.gstAmount) - toNum(sale.tdsAmount) - totalPaid);
+  const balanceDue = Math.max(0, scheduleTotal > 0 ? scheduleTotal - toNum(sale.tdsAmount) - totalPaid : toNum(sale.salePrice) + toNum(sale.gstAmount) - toNum(sale.tdsAmount) - totalPaid);
   const unit = sale.builtUnit?.unitNumber ?? sale.landParcel?.number ?? "—";
 
   return (<>
@@ -158,6 +160,9 @@ export default async function SaleStatementPage({
       <div className="mt-4 flex justify-end">
         <div className="w-72 text-[12px]">
           <div className="flex justify-between py-1"><span>Total paid</span><span>{formatCurrency(totalPaid)}</span></div>
+          {toNum(sale.tdsAmount) > 0 && (
+            <div className="flex justify-between py-1 text-slate-600"><span>TDS u/s 194-IA credit (Form 26AS)</span><span>{formatCurrency(toNum(sale.tdsAmount))}</span></div>
+          )}
           {totalAccrued > 0 && (
             <div className="flex justify-between py-1 text-red-700"><span>Accrued late interest</span><span>{formatCurrency(totalAccrued)}</span></div>
           )}

@@ -598,3 +598,18 @@ PO lines, not supplier-invoice lines.
   bounced one prints "(cheque dishonoured)".
 - **Regression tests:** 3 new cases (bounced never counts, pending counts,
   dues stay high when the only payment bounced) — 17/17 green.
+
+## 2026-11-26 (outward-face, cont.) — Sale statement joins the unified rule
+
+- **Fourth variant found:** the sale statement excluded pending cheques
+  (strict rule) AND computed balance differently depending on whether a
+  payment schedule exists — the schedule branch never netted TDS. Same
+  sale, different balance, depending on a data-shape accident.
+- **Fixed:** unified payment rule (VOID/BOUNCED never count, pending
+  counts), TDS netted in both branches, and a "TDS credit (Form 26AS)"
+  line in the summary so the document explains itself — the same
+  disclosure the receipt carries.
+- **Deferred judgment:** bounced payments don't appear in the statement
+  history at all (buyer can't see why a balance went back up). Showing
+  them marked "dishonoured" is arguably better but is a layout decision,
+  not a numeric defect — parked.
