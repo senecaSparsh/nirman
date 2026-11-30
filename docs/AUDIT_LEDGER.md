@@ -496,3 +496,33 @@ PO lines, not supplier-invoice lines.
   passed. No reminder POST or database write was performed.
 - **Not run:** authenticated browser walkthrough unavailable; responsive and
   accessibility behavior still needs live verification.
+
+## 2026-11-26 — Pilot-readiness structure: module scoping, feedback loop, commit hygiene
+
+- **Trigger:** owner direction — first customers hit bugs, weak performance
+  and impractical logic; platform must be learnable and self-manageable.
+- **Shipped this round:**
+  - Per-company optional module scoping (rbac `withoutDisabledModules`,
+    `Company.disabledModules`, Settings → Modules owner UI, business-type
+    presets at creation). Verified live end-to-end (permission drop, API
+    403, restore). 7 unit tests in `apps/web/src/lib/module-scoping.test.ts`.
+  - Feedback notifications: FEEDBACK_SUBMITTED event type through the
+    existing event bus — bell + push to OWNER/ADMIN/DEVELOPER. Verified
+    live: bell row created with category-aware copy and inbox link.
+  - Module-aware home setup checklist linking to the bulk-import surface.
+  - Repo hygiene: full worktree committed + pushed (285 files); fixed
+    `.gitignore` `audit/` → `/audit/` (was ignoring source directories and
+    breaking lint-staged); fixed built-units `window.location` lint
+    warnings — the buttons now navigate to the actual sale detail.
+- **Performance measurement honestly bounded:** dev-server warm timings
+  only (APIs 34–100ms, pages 350–780ms, bell 30–80ms). No production
+  measurement — SSH to nirman-vps timed out; production ErrorLog mining
+  blocked for the same reason. Customer-reported performance issues
+  remain unverified against production.
+- **Verification:** services + web typecheck clean, eslint clean, 33
+  notification/feedback service tests green, 7 module-scoping tests green,
+  live API verification on scratch DB for every behaviour. AUTH_BYPASS
+  restored false after each live check.
+- **Residual / owner-pending:** production ErrorLog + Feedback mining
+  (needs SSH); customer WhatsApp reports should move into the feedback
+  inbox now that it notifies; VPS password rotation still pending.
