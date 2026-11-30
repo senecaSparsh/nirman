@@ -272,7 +272,9 @@ export default async function DemandNoticePage({
         </h2>
         <div className="rounded border border-gray-300 p-3 text-sm text-gray-800">
           <p className="mb-2">
-            Please remit the balance due on or before the due date{company.bankAccountNumber ? " to the following bank account" : ""}:
+            {late
+              ? <>Please remit the <strong>total payable of {formatCurrency(Number(late.totalPayable))}</strong> (including accrued interest) immediately{company.bankAccountNumber ? " to the following bank account" : ""}:</>
+              : <>Please remit the balance due on or before the due date{company.bankAccountNumber ? " to the following bank account" : ""}:</>}
           </p>
           <table className="w-full text-sm">
             <tbody>

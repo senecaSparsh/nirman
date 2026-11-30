@@ -797,3 +797,21 @@ PO lines, not supplier-invoice lines.
 - **Verified correct along the way:** receipt cross-company isolation
   (a Nirman Realty receipt correctly 404s in the My Company session),
   unit price math (2,197 sqft @ ₹16.5K = ₹3.62Cr), amount-in-words.
+
+## 2026-11-30 (print verification, cont.) — Demand notice self-contradiction + full visual pass
+
+- **Defect:** the payment-instructions boilerplate read "Please remit the
+  balance due on or before the due date" — on a notice 609 days PAST the
+  due date, and referencing the wrong amount (₹30L balance vs the
+  ₹35.33L total incl. interest the document itself demands and the UPI
+  QR already encoded). The instruction contradicted the document's own
+  numbers twice in one line.
+- **Fix:** conditional copy — overdue notices now read "Please remit the
+  total payable of ₹35.33L (including accrued interest) immediately".
+  Pre-due reminders keep the original correct phrasing.
+- **Visual pass otherwise strong:** late-interest math verified correct
+  (₹30L @ 10.65% × 609/365 = ₹5.33L), escalation design is graduated
+  (amber explanation → red final-notice), QR block renders crisply with
+  correct amount + readable UPI ID fallback text, bank details from the
+  earlier fix render in place. Document number series DMN-SAL-…-04 is
+  traceable. Verified live.
