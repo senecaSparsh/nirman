@@ -6,6 +6,7 @@ import { PERM, holdsPermission } from "@/lib/roles";
 import { MobilePageHeader } from "@/components/mobile/v2/primitives";
 import { MobileRefreshButton } from "@/components/mobile/v2/scaffold";
 import { MobileApprovalsQueue } from "@/components/mobile/mobile-approvals-queue";
+import { actionableApprovalCounts } from "@/lib/approval-actionable";
 import { MobileSelfServiceQueue } from "@/components/mobile/mobile-self-service-queue";
 
 /**
@@ -389,11 +390,17 @@ export async function MobileApprovals() {
   const offsiteCount = pendingOffsite.length;
   const offsiteNames = pendingOffsite.slice(0, 3).map((r) => r.employee?.name ?? "Worker");
 
+  // True uncapped totals per type — the sections below are hard-capped at 20
+  // rows each, and the headers must not present the loaded slice as the whole
+  // queue (a PO past the cap is invisible otherwise). Same filters as the
+  // queue by construction — this function exists for badge === queue.
+  const counts = await actionableApprovalCounts(company.id);
+
   return (
     <div>
       {/* shell renders "Approvals" — the header carries the queue count */}
       <MobilePageHeader subtitle={`${poRows.length + reqRows.length + gatePassRows.length + dprRows.length + expenseRows.length + raBillRows.length + claimRows.length + leaveRows.length + offsiteCount + advanceRows.length + correctionRows.length} awaiting approval`} right={<MobileRefreshButton />} />
-      <MobileApprovalsQueue purchaseOrders={poRows} requisitions={reqRows} gatePasses={gatePassRows} dprs={dprRows} expenses={expenseRows} raBills={raBillRows} expenseClaims={claimRows} leaves={leaveRows} offsiteCount={offsiteCount} offsiteNames={offsiteNames} />
+      <MobileApprovalsQueue totals={counts} purchaseOrders={poRows} requisitions={reqRows} gatePasses={gatePassRows} dprs={dprRows} expenses={expenseRows} raBills={raBillRows} expenseClaims={claimRows} leaves={leaveRows} offsiteCount={offsiteCount} offsiteNames={offsiteNames} />
       {(advanceRows.length > 0 || correctionRows.length > 0) && (
         <MobileSelfServiceQueue advances={advanceRows} corrections={correctionRows} />
       )}

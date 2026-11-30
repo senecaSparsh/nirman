@@ -695,3 +695,22 @@ PO lines, not supplier-invoice lines.
   verification); "Pre-filled from last time" chip appears post-submit
   (timing oddity); orbit bottom nodes (Vehicles/Customers) obscured by
   the bottom nav at short viewport heights.
+
+## 2026-11-30 (walkthrough, cont.) — Approvals queue count honesty
+
+- **Defect:** every section of the approvals queue hard-caps at `take: 20`
+  and the headers counted the loaded slice — "Purchase Orders (20)" while
+  28 drafts actually wait. Items past the cap are invisible with no
+  pagination, and the owner can't tell 20 from 200. Same defect class as
+  the notifications inbox, but operationally worse: these are approvals,
+  not history.
+- **Fix:** server component now computes true per-type totals via
+  `actionableApprovalCounts` (built for badge === queue consistency —
+  same scope/status/self-exclusion filters by construction) and headers
+  render "20 of 28" when the total exceeds the visible slice.
+- **Verified live:** browser renders "Purchase Orders (20 of 28)" —
+  matches the 28 DRAFT POs in the database exactly.
+- **Also disproven during investigation:** the briefing-vs-queue count
+  mismatch suspicion — the empty /api/approvals response was a
+  bypass-vs-real-session artifact; through a real session the API agrees
+  with the briefing exactly (28 PO, 8 indents).

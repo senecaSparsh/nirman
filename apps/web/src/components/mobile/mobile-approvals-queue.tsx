@@ -174,6 +174,7 @@ export function MobileApprovalsQueue({
  leaves = [],
  offsiteCount = 0,
  offsiteNames = [],
+ totals,
 }: {
  purchaseOrders: PoRow[];
  requisitions: ReqRow[];
@@ -185,7 +186,14 @@ export function MobileApprovalsQueue({
  leaves?: LeaveRow[];
  offsiteCount?: number;
  offsiteNames?: string[];
+ // Uncapped per-type totals (same filters as the queue). Sections are
+ // hard-capped at 20 rows — the header must not present the loaded slice
+ // as the whole queue.
+ totals?: { po: number; req: number; gatePass: number; dpr: number; expense: number; claim: number; raBill: number; leave: number };
 }) {
+ // "x of y" when the true total exceeds what's visible; plain "x" otherwise.
+ const countLabel = (visible: number, total: number | undefined) =>
+   total != null && total > visible ? `${visible} of ${total}` : `${visible}`;
  const router = useRouter();
  const { isSnoozed } = useSnooze();
  const [poStates, setPoStates] = useState<Record<string, ItemState>>({});
@@ -917,7 +925,7 @@ async function approveGp(gp: GatePassRow) {
  {purchaseOrders.length > 0 && (
  <div className="flex items-center justify-between px-4 pb-1.5 pt-5">
  <h2 className="text-m-caption " style={{ color: "var(--color-ink-500)" }}>
- Purchase Orders ({visiblePOs.length})
+ Purchase Orders ({countLabel(visiblePOs.length, totals?.po)})
  </h2>
  {visiblePOs.length > 1 && (
  <button
@@ -993,7 +1001,7 @@ async function approveGp(gp: GatePassRow) {
  {requisitions.length > 0 && (
  <div className="flex items-center justify-between px-4 pb-1.5 pt-5">
  <h2 className="text-m-caption " style={{ color: "var(--color-ink-500)" }}>
- Indents ({visibleReqs.length})
+ Indents ({countLabel(visibleReqs.length, totals?.req)})
  </h2>
  {visibleReqs.length > 1 && (
  <button
@@ -1051,7 +1059,7 @@ async function approveGp(gp: GatePassRow) {
  {gatePasses.length > 0 && (
  <div className="flex items-center justify-between px-4 pb-1.5 pt-5">
  <h2 className="text-m-caption " style={{ color: "var(--color-ink-500)" }}>
- Gate Passes ({visibleGps.length})
+ Gate Passes ({countLabel(visibleGps.length, totals?.gatePass)})
  </h2>
  {visibleGps.length > 1 && (
  <button
@@ -1121,7 +1129,7 @@ async function approveGp(gp: GatePassRow) {
  {dprs.length > 0 && (
  <div className="flex items-center justify-between px-4 pb-1.5 pt-5">
  <h2 className="text-m-caption " style={{ color: "var(--color-ink-500)" }}>
- DPRs ({visibleDprs.length})
+ DPRs ({countLabel(visibleDprs.length, totals?.dpr)})
  </h2>
  {visibleDprs.length > 1 && (
  <button
@@ -1205,7 +1213,7 @@ async function approveGp(gp: GatePassRow) {
 {expenses.length > 0 && (
  <div className="flex items-center justify-between px-4 pb-1.5 pt-5">
  <h2 className="text-m-caption " style={{ color: "var(--color-ink-500)" }}>
- Expenses ({visibleExpenses.length})
+ Expenses ({countLabel(visibleExpenses.length, totals?.expense)})
  </h2>
  {visibleExpenses.length > 1 && (
  <button
@@ -1281,7 +1289,7 @@ async function approveGp(gp: GatePassRow) {
 {expenseClaims.length > 0 && (
  <div className="flex items-center justify-between px-4 pb-1.5 pt-5">
  <h2 className="text-m-caption " style={{ color: "var(--color-ink-500)" }}>
- Expense Claims ({visibleClaims.length})
+ Expense Claims ({countLabel(visibleClaims.length, totals?.claim)})
  </h2>
  {visibleClaims.length > 1 && (
  <button
@@ -1348,7 +1356,7 @@ async function approveGp(gp: GatePassRow) {
 {leaves.length > 0 && (
  <div className="flex items-center justify-between px-4 pb-1.5 pt-5">
  <h2 className="text-m-caption " style={{ color: "var(--color-ink-500)" }}>
- Leave Requests ({visibleLeaves.length})
+ Leave Requests ({countLabel(visibleLeaves.length, totals?.leave)})
  </h2>
  </div>
 )}
@@ -1402,7 +1410,7 @@ async function approveGp(gp: GatePassRow) {
 {visibleRaBills.length > 1 && (
  <div className="flex items-center justify-between mb-1">
  <p className="text-m-section font-extrabold tracking-tight" style={{ color: "var(--color-ink-950)" }}>
- RA Bills ({visibleRaBills.length})
+ RA Bills ({countLabel(visibleRaBills.length, totals?.raBill)})
  </p>
  <button
  onClick={() => batchApprove("raBill")}
