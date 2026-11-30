@@ -24,6 +24,25 @@
 - **Instant feedback now reaches a human.** Reports were stored silently — the exact reason customers use WhatsApp. FEEDBACK_SUBMITTED now emits through the notification bus: immediate bell + push to the company's OWNER/ADMIN and every DEVELOPER, submitter excluded. Verified live end-to-end.
 - **Performance spot-check (dev, warm, small DB):** core list APIs 34–100ms, pages 350–780ms TTFB, notification bell 30–80ms. No measurable regression locally; production measurement still needs SSH access (timed out today).
 
+## Verified 2026-11-30
+
+Walked the app as each role with a camera running — 21 workflow training videos in `~/Downloads/nirman-training-videos/` (README inside indexes them per role). Fixes shipped while walking, all typechecked and most verified live in-browser before commit:
+
+- Photo compression across field surfaces (`ad4d5df2`) — the customer-reported GRN freeze: raw 3–10MB uploads with no timeout. Now downscaled to 1600px JPEG, 90s hard ceiling.
+- Mobile payment reminders now preview names/amounts and confirm before any real WhatsApp goes out (`393389bf`); testing the old flow accidentally sent five.
+- Mobile approvals queue counts honestly — "20 of 28" instead of a silent cap at 20 (`2a37e361`, plus `take` raised to match desktop).
+- RERA Section-13 rejection copy in Indian grouping (`bac7db34`).
+- Allotment letter reconciles with receipt to the rupee: TDS netted, voided/bounced payments struck through, internal notes no longer leak onto the buyer document (`d3ae4b26`).
+- Demand notice asks for the correct total immediately when overdue instead of "remit before the due date" 609 days past it (`8fe75ffc`).
+- B2C counter material sales now default intra-state CGST+SGST instead of IGST (`e90be8c1`) — walk-in buyers have no GSTIN and the missing-GSTIN default was inter-state.
+- Mobile home orbit: bottom-arc labels (Vehicles/Customers) reachable on short phones — the shell's scroll-under-translucent-nav pattern needed bottom clearance (verified at 375×667 with measurements).
+- Count badges capped at bare "99" in orbit/pipeline now read "99+", matching the design system.
+- Payroll "Avg Net/Period" no longer diluted by never-run draft periods (was understating real payroll cost ~40%).
+
+Verified correct by exercising, no change needed: batch-approval money-at-stake confirmation, collection validations (overpay/zero rejected), receive flow end-to-end into the database, print-document money math (digits/words/TDS/balance reconcile), cross-company receipt isolation, demand-notice late-interest math exact (₹30L @ 10.65% × 609/365), UPI QR encodes the right amount, auth lockout countdown, rate limiter fires under rapid sweeps, GST report ITC position, cost-control EVM math internally consistent, treasury 30-day forecast card. The ₹108Cr-vs-₹171Cr mobile/desktop stock-value divergence is role-scoped truth (site engineer sees his projects), not a defect; the work-orders empty-landing was scratch multi-company confusion, not a defect.
+
+Honestly open: desktop surfaces need a desktop-UA pass beyond screenshots; genuine inter-state B2C material delivery still has no capture mechanism (minority case); multi-page print pagination untested (scratch entities have ~2 lines); post-completion sale payment untestable with scratch data (zero registered sales); notification noise — 7,434 unread in scratch, dominated by gate-pass events, no digest/decision yet; AUTH_BYPASS still on in local `.env`.
+
 ## Now (this week)
 
 | #   | Item                                                                                                                                                                                                                                                                                                                                                                           | Owner                  | State             |
