@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
-import { createFeedback, listFeedback } from "@nirman/services";
+import { createFeedback, emitNotificationEvent, listFeedback, NotificationEventType } from "@nirman/services";
+import { prisma } from "@nirman/db";
 import { getActingRole, apiHandler, getCompany, json, requireUser } from "@/lib/server";
 
 /**
@@ -53,6 +54,37 @@ export const POST = apiHandler(async (req: NextRequest) => {
     currentUrl: body.currentUrl,
     userAgent,
   });
+
+  // Route to the people who can act on it — the company's OWNER/ADMIN and
+  // every DEVELOPER (god-mode) — as a bell entry + push. Without this the
+  // report sits unread in the inbox and the user ends up on WhatsApp.
+  // Best-effort: a notification failure must never lose the feedback itself.
+  try {
+    const [staff, developers] = await Promise.all([
+      prisma.userCompany.findMany({
+        where: { companyId: company.id, active: true, role: { in: ["OWNER", "ADMIN"] } },
+        select: { userId: true },
+      }),
+      prisma.user.findMany({ where: { role: "DEVELOPER", active: true }, select: { id: true }, take: 10 }),
+    ]);
+    await emitNotificationEvent({
+      eventType: NotificationEventType.FEEDBACK_SUBMITTED,
+      companyId: company.id,
+      recipientIds: [...staff.map((m) => m.userId), ...developers.map((d) => d.id)],
+      excludeIds: [user.id],
+      entityType: "Feedback",
+      entityId: feedback.id,
+      variables: {
+        category: (body.category ?? "OTHER").toUpperCase(),
+        preview: body.message.trim().slice(0, 140),
+        userName: user.name ?? "A user",
+        currentUrl: body.currentUrl,
+      },
+      timestamp: new Date(),
+    });
+  } catch {
+    // notification is best-effort — the feedback row is already stored
+  }
 
   return json({ id: feedback.id, status: "created" }, { status: 201 });
 });

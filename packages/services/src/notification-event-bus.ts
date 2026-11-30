@@ -67,6 +67,9 @@ export enum NotificationEventType {
   CUSTOMER_DEPOSIT_RECEIVED = "CUSTOMER_DEPOSIT_RECEIVED",
   UNIT_LISTING_SYNCED = "UNIT_LISTING_SYNCED",
 
+  // Platform — instant feedback from any user (screenshot + voice + text)
+  FEEDBACK_SUBMITTED = "FEEDBACK_SUBMITTED",
+
   // Inventory (5)
   STOCK_TRANSFER_CREATED = "STOCK_TRANSFER_CREATED",
   APPROVAL_BACKLOG = "APPROVAL_BACKLOG",
@@ -186,6 +189,7 @@ export const EVENT_URGENCY: Record<NotificationEventType, NotificationUrgency> =
   [NotificationEventType.SALE_CANCELLED]: "DAILY",
   [NotificationEventType.CUSTOMER_DEPOSIT_RECEIVED]: "IMMEDIATE",
   [NotificationEventType.UNIT_LISTING_SYNCED]: "WEEKLY",
+  [NotificationEventType.FEEDBACK_SUBMITTED]: "IMMEDIATE",
 
   // Inventory
   [NotificationEventType.STOCK_TRANSFER_CREATED]: "DAILY",
@@ -328,6 +332,9 @@ const ENTITY_ROUTE_MAP: Record<string, string> = {
   ExpenseClaim: "/m/expense-claims",
   Expense: "/m/expenses",
   SupplierInvoice: "/m/accounts",
+  // Desktop-only inbox — office roles are the recipients; mobile falls
+  // back to rendering the desktop page, which is correct for them.
+  Feedback: "/feedback",
   SupplierPayment: "/m/supplier-payments",
   GoodsReceipt: "/m/procurement",
   MeasurementBookEntry: "/m/measurement-book",
@@ -377,6 +384,7 @@ const LIST_ONLY_ENTITIES = new Set([
   "PettyCashTopUp",
   "RenovationProject",
   "SupplierInvoice",
+  "Feedback",
   "SupplierPayment",
   "ProjectCost",
   "StockMovement",
@@ -1014,6 +1022,11 @@ const EVENT_MESSAGES: Partial<
     s("message") || `${s("kind") || "Statutory"} ${money("amount") ? `payment of ${money("amount")}` : "liability"} due${s("deadline") ? ` by ${s("deadline")}` : " soon"}.`,
   [NotificationEventType.LOW_STOCK_ALERT]: ({ s }) =>
     `Low stock: ${s("materialName") || s("material")}${s("currentQty") ? ` — ${s("currentQty")} left` : ""}.`,
+  [NotificationEventType.FEEDBACK_SUBMITTED]: ({ s }) => {
+    const kinds: Record<string, string> = { BUG: "Bug report", FEATURE: "Feature request", UX: "UX feedback", PRAISE: "Praise", QUESTION: "Question" };
+    const kind = kinds[s("category")] ?? "Feedback";
+    return `${kind} from ${s("userName") || "a user"}: ${s("preview")}${s("currentUrl") ? ` (on ${s("currentUrl")})` : ""}`;
+  },
 
   // Sales
   [NotificationEventType.LEAD_CREATED]: ({ s }) =>
