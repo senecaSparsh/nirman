@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useEffect, useCallback } from "react";
+import { compressPhoto } from "@/lib/compress-photo";
 import Image from "next/image";
 import {
   Camera, X, CheckCircle2, MapPin, RefreshCw, Loader2,
@@ -19,6 +20,18 @@ import { EnumSelect } from "@/components/mobile/v2/form-primitives";
  * The GPS pin is shown on each photo thumbnail.
  * ═══════════════════════════════════════════════════════════ */
 export type GeoTaggedPhoto = { url: string; fileName?: string; lat?: number; lng?: number; capturedAt?: string };
+
+// A stalled connection must error out, not hang the form forever.
+// 90s is generous for a compressed photo even on very poor data.
+async function uploadWithTimeout(formData: FormData): Promise<Response> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 90_000);
+  try {
+    return await fetch("/api/uploads", { method: "POST", body: formData, signal: controller.signal });
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 
 export function PhotoCapture({
   photos,
@@ -57,9 +70,10 @@ export function PhotoCapture({
         }
       }
 
+      const compressed = await compressPhoto(file);
       const formData = new FormData();
-      formData.append("file", file);
-      const res = await fetch("/api/uploads", { method: "POST", body: formData });
+      formData.append("file", compressed, file.name);
+      const res = await uploadWithTimeout(formData);
       if (!res.ok) throw new Error("Upload failed");
       const data = await res.json();
       haptic(5);
@@ -533,9 +547,10 @@ export function ReceivingPhotoUpload({
   async function handleFile(file: File) {
     setUploading(true);
     try {
+      const compressed = await compressPhoto(file);
       const formData = new FormData();
-      formData.append("file", file);
-      const res = await fetch("/api/uploads", { method: "POST", body: formData });
+      formData.append("file", compressed, file.name);
+      const res = await uploadWithTimeout(formData);
       if (!res.ok) throw new Error("Upload failed");
       const data = await res.json();
       haptic(5);

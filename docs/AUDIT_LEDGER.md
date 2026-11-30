@@ -749,3 +749,28 @@ PO lines, not supplier-invoice lines.
   amount"), amount field pre-fills the full balance for fast settlement
   entry, and rejection errors reach the user as toasts — no silent
   failures in the money path.
+
+## 2026-11-30 (walkthrough, cont.) — Photo upload freeze (customer-reported)
+
+- **The report:** real feedback in the inbox — "The GRN page freezes when
+  I attach a photo from my phone" (2026-11-30).
+- **Root cause:** photos uploaded RAW to /api/uploads — no compression
+  anywhere in the entire codebase. A phone camera produces 3–10MB JPEGs;
+  on construction-site connectivity that upload takes minutes or stalls
+  with zero progress feedback — indistinguishable from a freeze. No
+  upload timeout either, so a stalled connection could hang forever.
+  Every field surface shared the defect: GRN receive, DPR, transfers,
+  gate passes, safety incidents, hazards, finance.
+- **Fix:** shared `compressPhoto()` in lib — downscales to 1600px and
+  re-encodes JPEG q0.82 (typically 200–500KB, a 10–20x reduction),
+  wired into both mobile proof-capture paths AND the shared
+  photo-uploader used by safety/finance/listings. Compression runs
+  before the offline queue stores the blob, so retries upload the small
+  version too. Added a 90s hard timeout — a stalled connection now
+  errors out instead of hanging the form forever.
+- **Verified:** compression mechanism proven in-browser (4000×3000 photo
+  → 1600×1200, significant size cut); typecheck clean; putPendingPhoto
+  accepts Blob. Graceful fallback to original file when compression
+  unsupported or gainless.
+- **Design credit where due:** the photo-uploader already had offline
+  IDB queueing with reconnect retry — only compression was missing.

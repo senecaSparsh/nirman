@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useCallback, useEffect } from "react";
+import { compressPhoto } from "@/lib/compress-photo";
 import {Camera, X, Loader2, FileText, CloudOff} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -54,8 +55,11 @@ export function PhotoUploader({
   const inputRef = useRef<HTMLInputElement>(null);
 
   const uploadFile = useCallback(async (file: File): Promise<Photo | null> => {
+    // Compress before anything else — the upload, the offline IDB copy,
+    // and the object-URL preview all use the smaller blob.
+    const compressed = await compressPhoto(file);
     const formData = new FormData();
-    formData.append("file", file);
+    formData.append("file", compressed, file.name);
     try {
       const res = await fetch("/api/uploads", { method: "POST", body: formData });
       const data = await res.json();
@@ -69,7 +73,7 @@ export function PhotoUploader({
       if (typeof navigator !== "undefined" && !navigator.onLine) {
         const id = crypto.randomUUID();
         try {
-          await putPendingPhoto(id, file, file.name);
+          await putPendingPhoto(id, compressed, file.name);
           toast.success("Saved offline — photo will upload when you're back online");
           return { url: URL.createObjectURL(file), fileName: file.name, pendingId: id };
         } catch {
