@@ -7,7 +7,7 @@ import { PERM } from "@/lib/roles";
 import { PrintToolbar } from "@/components/print/print-button";
 import { PrintHeader } from "@/components/print/print-header";
 import { buildUpiLink, upiQrDataUrl } from "@/lib/upi";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate, ordinal } from "@/lib/utils";
 import { amountInWords, computeLateInterest, LATE_INTEREST_RATE } from "@nirman/services";
 
 /**
@@ -19,13 +19,6 @@ import { amountInWords, computeLateInterest, LATE_INTEREST_RATE } from "@nirman/
  *
  * The URL takes the PaymentScheduleItem ID — the specific installment being demanded.
  */
-/** English ordinal for installment numbering on a legal document — 1st, 2nd, 3rd, 4th… */
-function ordinal(n: number): string {
-  if (n % 100 >= 11 && n % 100 <= 13) return `${n}th`;
-  const suffix = n % 10 === 1 ? "st" : n % 10 === 2 ? "nd" : n % 10 === 3 ? "rd" : "th";
-  return `${n}${suffix}`;
-}
-
 export default async function DemandNoticePage({
   params,
 }: {

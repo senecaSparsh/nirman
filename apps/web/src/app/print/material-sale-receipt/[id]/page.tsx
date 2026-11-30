@@ -65,7 +65,7 @@ export default async function MaterialSaleReceiptPage({
   const gstTotal = toNum(sale.gstTotal);
   const roundOff = toNum(sale.roundOff);
   const total = toNum(sale.totalAmount);
-  const totalPaid = sale.payments.reduce((s, p: MaterialPaymentSummary) => s + (p.status !== "VOID" && p.direction === "IN" && (p.chequeStatus == null || p.chequeStatus === "CLEARED") ? toNum(p.amount) : 0), 0);
+  const totalPaid = sale.payments.reduce((s, p: MaterialPaymentSummary) => s + (p.status !== "VOID" && p.direction === "IN" && p.chequeStatus !== "BOUNCED" ? toNum(p.amount) : 0), 0);
   const balanceDue = total - totalPaid;
   const pctPaid = total > 0 ? Math.min(100, (totalPaid / total) * 100) : 0;
 

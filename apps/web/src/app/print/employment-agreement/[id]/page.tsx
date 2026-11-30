@@ -4,7 +4,7 @@ import { prisma } from "@nirman/db";
 import { getCompany, toNum, getEmployeeAccessScope, scopeWhere } from "@/lib/server";
 import { PrintToolbar } from "@/components/print/print-button";
 import { PrintHeader } from "@/components/print/print-header";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate, ordinal } from "@/lib/utils";
 
 /**
  * Employment Agreement — formal employment contract generated for each
@@ -121,7 +121,7 @@ export default async function EmploymentAgreementPage({
   const bankText = !canSeeDocs
     ? "Salary shall be auto-deposited to the employee's bank account on file (details restricted to authorized HR/payroll managers)."
     : employee.bankAccountNumber
-      ? `Salary shall be auto-deposited to the employee's bank account (${employee.bankName ?? "—"}, A/C: ****${employee.bankAccountNumber.slice(-4)}, IFSC: ${employee.bankIfsc ?? "—"}) on the ${employee.payDay ?? 7}th day of each month.`
+      ? `Salary shall be auto-deposited to the employee's bank account (${employee.bankName ?? "—"}, A/C: ****${employee.bankAccountNumber.slice(-4)}, IFSC: ${employee.bankIfsc ?? "—"}) on the ${ordinal(employee.payDay ?? 7)} day of each month.`
       : `Salary shall be paid per company policy. Auto-deposit requires bank details to be configured.`;
 
   const employeeName = employee.user?.name ?? employee.name;

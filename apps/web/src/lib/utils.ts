@@ -302,6 +302,13 @@ export function humanizeCron(cron: string): string {
   return `Scheduled: ${cron}`;
 }
 
+/** English ordinal for legal/business copy — 1st, 2nd, 3rd, 4th… 21st… */
+export function ordinal(n: number): string {
+  if (n % 100 >= 11 && n % 100 <= 13) return `${n}th`;
+  const suffix = n % 10 === 1 ? "st" : n % 10 === 2 ? "nd" : n % 10 === 3 ? "rd" : "th";
+  return `${n}${suffix}`;
+}
+
 export function formatDate(value: Date | string | null | undefined) {
   if (!value) return "—";
   return new Intl.DateTimeFormat("en", {

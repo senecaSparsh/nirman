@@ -4,7 +4,7 @@ import { prisma } from "@nirman/db";
 import { getCompany, toNum, getEmployeeAccessScope, scopeWhere } from "@/lib/server";
 import { PrintToolbar } from "@/components/print/print-button";
 import { PrintHeader } from "@/components/print/print-header";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate, ordinal } from "@/lib/utils";
 
 /**
  * Offer Letter — a formal job offer document generated for each employee.
@@ -309,7 +309,7 @@ export default async function OfferLetterPage({
               <p className="mt-2">
                 Salary will be credited to your bank account ({employee.bankName ?? "—"},
                 A/C: ****{employee.bankAccountNumber.slice(-4)}, IFSC: {employee.bankIfsc ?? "—"})
-                on the {employee.payDay ?? 7}th day of each month.
+                on the {ordinal(employee.payDay ?? 7)} day of each month.
               </p>
             )}
           </section>

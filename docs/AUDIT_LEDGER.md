@@ -632,3 +632,23 @@ PO lines, not supplier-invoice lines.
   disclose carpet area, and the unit `area` field's semantics are
   undefined. Needs a product decision (capture carpet vs built-up
   distinctly) — belongs beside the stateCode decision on the board.
+
+## 2026-11-26 (outward-face, cont.) — Pattern sweep across all remaining print documents
+
+- **Method:** scanned every remaining print document for the defect
+  patterns established in the deep reviews, instead of reading each
+  end-to-end — cheap and high-yield.
+- **Ordinal bug class (2 more documents):** employment agreement and
+  offer letter both print "on the 7th day of each month" — payDay 1/2/3
+  rendered "1th/2th/3th" on legal employment documents. Shared
+  `ordinal()` now lives in lib/utils (demand notice refactored onto it).
+- **Payment-rule variants 4 & 5:** sale-invoice and material-sale-receipt
+  used the strictest rule — pending cheques never counted. A customer
+  holding a receipt (which counts the cheque) against an invoice (which
+  doesn't) sees two different "paid" figures for the same sale. Both now
+  on the unified rule: VOID/BOUNCED never count, pending counts.
+- **Supplier-invoice print:** no chequeStatus handling — but consistent
+  with office-side AP math which also ignores it (internally coherent).
+  The deeper question — what happens to supplier-payment math when an
+  outbound cheque bounces — remains the parked office-side item.
+- **Clean:** escrow statement already handles cheque statuses.
