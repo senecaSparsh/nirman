@@ -210,7 +210,7 @@ const scenarios = {
     await prepPassword(browser, "finance");
     const { context, page, dir } = await newRecording(browser, "desktop-sales-collections", DESKTOP);
     await loginAs(page, "finance");
-    await goto(page, "/sales/collections");
+    await goto(page, "/sales");
     await waitContent(page, /collection|outstanding|SAL-|receivable/i);
     await beat(1800);
     await page.mouse.move(700, 400, { steps: 10 });

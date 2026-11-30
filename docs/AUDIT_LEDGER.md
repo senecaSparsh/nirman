@@ -854,3 +854,11 @@ Desktop-first-pass evidence (the previously untested surface):
   `/purchase-orders`. (Recorder defect, not a product defect; corrected.)
 - Mobile `/m/sales` serves in ~1s under warm compile — two earlier 45s goto
   timeouts were transient dev-compile pressure, not a product performance defect.
+
+Finance-login anomaly resolved: not a defect. demo-login reset raced in early
+recorder prep; phone-password endpoint verified working directly. Recordings
+also revealed the correct desktop routes: PO desk is /purchase-orders, sales
+desk is /sales (guessed nested paths 404 — recorder defects, since corrected).
+Note: demo-reset passwords carry mustChangePassword, so freshly-reset personas
+land on /change-password on first login — visible in recordings only if the
+reset is recent; harmless in demo data.
