@@ -909,3 +909,32 @@ Generated actual A4 PDFs and inspected visually:
 Residual risk: multi-page stress unverified — test entities fit one page each;
 a 20-line invoice or 15-row payment history could still break layout. Needs a
 content-rich fixture to prove.
+
+## Desktop write-path verification + rate limiting + sale lifecycle truths
+
+- **Rate limiting verified working**: a 16-surface rapid sweep triggered 429s on
+  sub-resources; normal-paced recording sessions never hit one. Protection is
+  present and correctly tuned for human use.
+- **Sale lifecycle truth verified in the UI**: pre-completion customer money is
+  a _deposit_ — "Recorded as liability. Revenue not yet recognized" — and the
+  Record Payment path unlocks only post-registry. The deposit dialog states the
+  canonical money rule inline ("Sale price + GST − buyer TDS − recorded
+  principal") and explains the RERA cap with the exact remedy: "the 10%
+  pre-agreement cap leaves ₹X; record the ATS/BBA number, date and agreement
+  to collect above it." Compliance guidance at the point of entry — exemplary.
+- Sale detail tracks compliance documents (ATS/BBA/Registry upload state) and
+  TDS. Zero registered sales exist in scratch data — the post-completion
+  payment path is structurally untestable locally; needs either a demo fixture
+  or production evidence.
+- Desktop surfaces swept clean of console errors except the rate-limit 429s:
+  /, /sales, /purchase-orders, /stock, /transfers, /hr, /customers, /suppliers,
+  /gate-passes, /material-sales, /dprs, /units, /equipment, /vehicles,
+  /work-orders, /expense-claims.
+
+## Deposit write-path verified end-to-end (desktop)
+
+₹1,00,000 BANK_TRANSFER deposit written and verified in the database via the
+Record Deposit flow — dialog renders canonical money rule, cap explanation,
+TDS disclosure; submit transitions correctly. Automation lesson worth noting:
+nested dialogs (deposit atop sale-detail) require topmost-dialog scoping —
+identical button labels in both layers.

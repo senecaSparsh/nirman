@@ -390,6 +390,45 @@ const scenarios = {
     await finish(context, page, dir, "desktop-owner-approve-po");
   },
 
+  "desktop-sales-record-payment": async (browser) => {
+    await prepPassword(browser, "sales");
+    const { context, page, dir } = await newRecording(browser, "desktop-sales-record-payment", DESKTOP);
+    await loginAs(page, "sales");
+    await goto(page, "/sales");
+    await waitContent(page, /pipeline|booked|sold|collection/i, 30000);
+    await beat(2200);
+    // go straight to a completed sale — payment recording unlocks post-completion
+    await goto(page, "/sales/cmvnjtxye0hqavl1f2jrsnmyi");
+    await waitContent(page, /record payment|balance due|payment/i, 30000);
+    await beat(2400);
+    const recBtn = page.getByRole("button", { name: /record (payment|deposit)/i }).first();
+    if (await recBtn.count()) {
+      await recBtn.click();
+      await beat(2000);
+      const dlg = page.getByRole("dialog").first();
+      const amt = page.locator("#d-amount");
+      await amt.click({ timeout: 10000 });
+      await amt.pressSequentially("100000", { delay: 55 });
+      await beat(900);
+      // nested dialogs: the deposit dialog is the topmost — target its exact button
+      const submit = page.getByRole("dialog").last().getByRole("button", { name: /^record deposit$/i }).first();
+      if (await submit.count()) { await submit.click().catch(() => {}); await beat(2600); }
+    }
+    await finish(context, page, dir, "desktop-sales-record-payment");
+  },
+
+  "mobile-site-issue": async (browser) => {
+    await prepPassword(browser, "site");
+    const { context, page, dir } = await newRecording(browser, "mobile-site-issue", MOBILE);
+    await loginAs(page, "site");
+    await goto(page, "/m/site/issue");
+    await waitContent(page, /issue|material|stock/i, 30000);
+    await beat(2000);
+    await page.mouse.wheel(0, 350);
+    await beat(1600);
+    await finish(context, page, dir, "mobile-site-issue");
+  },
+
   "desktop-sales-collections": async (browser) => {
     await prepPassword(browser, "finance");
     const { context, page, dir } = await newRecording(browser, "desktop-sales-collections", DESKTOP);
