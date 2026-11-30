@@ -214,8 +214,10 @@ describe("Sale lifecycle — sellAsset → recordDeposit → completeSale", () =
       customerId: customer.id,
       salePrice: new Decimal(5000000),
       // 20% collection — above the RERA 10% pre-agreement cap, so the
-      // agreement must be documented at creation.
+      // registered agreement must be documented at creation.
+      atsNo: "REG/ATS/101",
       atsDate: "2026-10-01",
+      atsDocumentUrl: "https://example.com/ats-101.pdf",
     });
 
     const result = await recordDeposit({
@@ -287,11 +289,70 @@ describe("Sale lifecycle — sellAsset → recordDeposit → completeSale", () =
       recordDeposit({ saleId: sale.id, depositAmount: new Decimal(1), userId: user.id }),
     ).rejects.toThrow(/RERA Section 13/);
 
-    // Document the agreement → cap lifts. (Distinct amount — an identical
-    // repeat within 15s is correctly refused by the double-submit guard.)
-    await prisma.assetSale.update({ where: { id: sale.id }, data: { atsDate: new Date("2026-10-01") } });
+    // A date alone does not prove registration or lift the cap.
+    await prisma.assetSale.update({
+      where: { id: sale.id },
+      data: { atsDate: new Date("2026-10-01") },
+    });
+    await expect(
+      recordDeposit({ saleId: sale.id, depositAmount: new Decimal(1), userId: user.id }),
+    ).rejects.toThrow(/RERA Section 13/);
+
+    // Registration details plus the agreement document lift the cap.
+    await prisma.assetSale.update({
+      where: { id: sale.id },
+      data: {
+        atsNo: "REG/ATS/102",
+        atsDate: new Date("2026-10-01"),
+        atsDocumentUrl: "https://example.com/ats-102.pdf",
+      },
+    });
     const result = await recordDeposit({ saleId: sale.id, depositAmount: new Decimal(400000), userId: user.id });
     expect(result.saleStage).toBe("DEPOSIT_RECEIVED");
+  });
+
+  it("caps schedule and deposit collections cumulatively and reserves the unit on first schedule payment", async () => {
+    const { company, user } = await setup();
+    const customer = await createCustomer(company.id);
+    const unit = await createBuiltUnit("test-project");
+    const { sellAsset, createSalePaymentSchedule, recordDeposit } = await import("../sale");
+    const { recordSchedulePayment } = await import("../crm");
+
+    const sale = await sellAsset({
+      assetType: "BUILT_UNIT",
+      builtUnitId: unit.id,
+      companyId: company.id,
+      customerId: customer.id,
+      salePrice: new Decimal(5000000),
+    });
+    const collectible = new Decimal(sale.salePrice)
+      .plus(new Decimal(sale.gstAmount))
+      .minus(new Decimal(sale.tdsAmount ?? 0));
+    const schedule = await createSalePaymentSchedule(sale.id, {
+      type: "TLP",
+      items: [{
+        installmentNo: 1,
+        description: "On booking",
+        percentage: 100,
+        amount: collectible,
+      }],
+    }, user.id);
+    const item = schedule.items[0];
+    if (!item) throw new Error("Expected the schedule to contain its first item");
+
+    await recordSchedulePayment(item.id, new Decimal(500000), "BANK_TRANSFER", user.id);
+    const updatedSale = await prisma.assetSale.findUniqueOrThrow({ where: { id: sale.id } });
+    const updatedUnit = await prisma.builtUnit.findUniqueOrThrow({ where: { id: unit.id } });
+    expect(updatedSale.saleStage).toBe("DEPOSIT_RECEIVED");
+    expect(updatedSale.depositAmount?.toNumber()).toBe(500000);
+    expect(updatedUnit.status).toBe("RESERVED");
+
+    await expect(
+      recordSchedulePayment(item.id, new Decimal(1), "BANK_TRANSFER", user.id),
+    ).rejects.toThrow(/RERA Section 13/);
+    await expect(
+      recordDeposit({ saleId: sale.id, depositAmount: new Decimal(1), userId: user.id }),
+    ).rejects.toThrow(/RERA Section 13/);
   });
 
   it("updateSale re-derives 194-IA TDS when the stamp-duty value changes — unless it was manually set", async () => {
@@ -343,7 +404,7 @@ describe("Sale lifecycle — sellAsset → recordDeposit → completeSale", () =
     expect(row.tdsAmount?.toNumber()).toBe(66000);
   });
 
-  it("sellAsset rejects a booking advance over 10% without an agreement date", async () => {
+  it("sellAsset rejects a booking advance over 10% without registered agreement evidence", async () => {
     const { company, user } = await setup();
     const customer = await createCustomer(company.id);
     const unit = await createBuiltUnit("test-project");
@@ -373,7 +434,20 @@ describe("Sale lifecycle — sellAsset → recordDeposit → completeSale", () =
       }),
     ).rejects.toThrow(/RERA Section 13/);
 
-    // Same advance with the agreement documented at creation — allowed.
+    // A date alone is not evidence that the agreement was registered.
+    await expect(
+      sellAsset({
+        assetType: "BUILT_UNIT",
+        builtUnitId: unit2.id,
+        companyId: company.id,
+        customerId: customer.id,
+        salePrice: new Decimal(5000000),
+        initialPayment: new Decimal(1000000),
+        bbaDate: "2026-10-01",
+      }),
+    ).rejects.toThrow(/RERA Section 13/);
+
+    // Registration number, date, and uploaded agreement lift the cap.
     const sale = await sellAsset({
       assetType: "BUILT_UNIT",
       builtUnitId: unit2.id,
@@ -381,7 +455,9 @@ describe("Sale lifecycle — sellAsset → recordDeposit → completeSale", () =
       customerId: customer.id,
       salePrice: new Decimal(5000000),
       initialPayment: new Decimal(1000000),
+      bbaNo: "REG/BBA/102",
       bbaDate: "2026-10-01",
+      bbaDocumentUrl: "https://example.com/bba-102.pdf",
     });
     expect(sale.id).toBeTruthy();
   });
@@ -423,9 +499,10 @@ describe("Sale lifecycle — sellAsset → recordDeposit → completeSale", () =
       // ₹50L ≥ the 194-IA threshold → buyer withholds ₹50K TDS; the full
       // cash leg is ₹49.5L.
       initialPayment: new Decimal(4950000), // full payment net of TDS
-      // Full payment at booking requires the agreement documented at
-      // creation — without atsDate/bbaDate the RERA 10% cap blocks it.
+      // Full payment at booking requires registered agreement evidence.
+      atsNo: "REG/ATS/103",
       atsDate: "2026-10-01",
+      atsDocumentUrl: "https://example.com/ats-103.pdf",
       userId: user.id,
     });
 
@@ -473,7 +550,11 @@ describe("Sale lifecycle — sellAsset → recordDeposit → completeSale", () =
     // RERA 10% cap; uploading the ATS lifts the cap.
     await prisma.assetSale.update({
       where: { id: sale.id },
-      data: { atsDocumentUrl: "https://example.com/ats.pdf", atsDate: new Date("2026-10-01") },
+      data: {
+        atsNo: "REG/ATS/107",
+        atsDocumentUrl: "https://example.com/ats-107.pdf",
+        atsDate: new Date("2026-10-01"),
+      },
     });
 
     await recordDeposit({
@@ -545,9 +626,10 @@ describe("Sale lifecycle — sellAsset → recordDeposit → completeSale", () =
       companyId: company.id,
       customerId: customer.id,
       salePrice: new Decimal(5000000),
-      // Agreement documented at creation — a full-price collection without
-      // an ATS date would breach the RERA 10% pre-agreement cap.
+      // Registered agreement documented at creation.
+      atsNo: "REG/ATS/104",
       atsDate: "2026-10-01",
+      atsDocumentUrl: "https://example.com/ats-104.pdf",
       userId: user.id,
     });
 
@@ -583,15 +665,12 @@ describe("Sale lifecycle — sellAsset → recordDeposit → completeSale", () =
       companyId: company.id,
       customerId: customer.id,
       salePrice: new Decimal(5000000),
-      // atsDate lets the full-price deposit pass the RERA cap — the
-      // completeSale gate still requires the uploaded document itself.
-      atsDate: "2026-10-01",
       userId: user.id,
     });
 
     await recordDeposit({
       saleId: sale.id,
-      depositAmount: new Decimal(4950000),
+      depositAmount: new Decimal(500000),
       userId: user.id,
     });
 
@@ -662,7 +741,11 @@ describe("Sale lifecycle — sellAsset → recordDeposit → completeSale", () =
     // RERA 10% pre-agreement cap.
     await prisma.assetSale.update({
       where: { id: sale.id },
-      data: { atsDocumentUrl: "https://example.com/ats.pdf", atsDate: new Date("2026-10-01") },
+      data: {
+        atsNo: "REG/ATS/108",
+        atsDocumentUrl: "https://example.com/ats-108.pdf",
+        atsDate: new Date("2026-10-01"),
+      },
     });
 
     // Deposit 1M
@@ -746,8 +829,10 @@ describe("Sale lifecycle — sellAsset → recordDeposit → completeSale", () =
       customerId: customer.id,
       salePrice: new Decimal(5000000),
       // 20% deposit — above the RERA 10% pre-agreement cap, so the
-      // agreement date is documented at creation.
+      // registered agreement is documented at creation.
+      atsNo: "REG/ATS/105",
       atsDate: "2026-10-01",
+      atsDocumentUrl: "https://example.com/ats-105.pdf",
       userId: user.id,
     });
 
@@ -782,9 +867,10 @@ describe("Sale lifecycle — sellAsset → recordDeposit → completeSale", () =
       customerId: customer.id,
       salePrice: new Decimal(5000000),
       initialPayment: new Decimal(4950000),
-      // Full advance requires the agreement documented — otherwise the
-      // RERA 10% pre-agreement cap blocks it.
+      // Full advance requires registered agreement evidence.
+      atsNo: "REG/ATS/106",
       atsDate: "2026-10-01",
+      atsDocumentUrl: "https://example.com/ats-106.pdf",
       userId: user.id,
     });
 

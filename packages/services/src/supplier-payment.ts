@@ -129,8 +129,8 @@ export function validateSupplierPaymentAmounts(
  */
 export const TDS_SECTION_DEFAULTS: Record<string, { rate: number; label: string }> = {
   "194C": { rate: 2, label: "194C — contractor (2% others / 1% individual·HUF)" },
-  "194J": { rate: 10, label: "194J — professional/technical fees" },
-  "194I": { rate: 10, label: "194I — rent" },
+  "194J": { rate: 10, label: "194J — professional fees 10% · technical services 2%" },
+  "194I": { rate: 10, label: "194I — rent: land/building 10% · plant/equipment 2%" },
   "194A": { rate: 10, label: "194A — interest other than securities" },
 };
 
@@ -219,6 +219,12 @@ export async function createSupplierPayment(input: {
   if (tdsAmount.lt(0)) throw new ServiceError("TDS amount cannot be negative");
   if (tdsAmount.gt(amount)) throw new ServiceError("TDS amount cannot exceed payment amount");
   const netPaidAmount = amount.minus(tdsAmount);
+
+  // Money can't move tomorrow — backdating a collection is fine, a future
+  // payment date is a keying slip that corrupts the cash-day reports.
+  if (input.paymentDate && input.paymentDate.getTime() > Date.now() + 86_400_000) {
+    throw new ServiceError("Payment date cannot be in the future", 400);
+  }
 
   const payment = await withSerializableTransaction(async (tx) => {
     // 1. Validate supplier exists and isn't deleted
@@ -402,6 +408,7 @@ export async function createSupplierPayment(input: {
       sourceType: "SUPPLIER_PAYMENT",
       sourceId: payment.id,
       memo: `Supplier payment ${paymentNumber} to ${supplier.name}`,
+      entryDate: payment.paymentDate,
       postedById: input.userId,
       lines,
     });

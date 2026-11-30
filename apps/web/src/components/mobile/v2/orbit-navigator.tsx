@@ -169,76 +169,77 @@ const CATEGORY_ICONS: Record<string, LucideIcon> = {
   companies: Building2,
 };
 
-type LabelSpot = { side: "above" | "below" | "left" | "right"; row: number; dx: number };
+type LabelSpot = { up: boolean; row: number };
 type Box = { x0: number; y0: number; x1: number; y1: number };
 
-// Collision-aware label placement for the ring (nominal box 344 × 372px, 1 : 1.08).
-// Labels always hang vertically on their node — above for top-half chips,
-// below for bottom-half — stacked into rows with horizontal slides when a
-// neighbour is in the way, then the opposite side. Anything still colliding
-// drops to icon + count (the name stays in the chip's accessible label).
+const RING_RX = 42;
+const RING_RY = 44;
+const RING_ASPECT = 1.3;
+
+// Each name sits exactly centred above (upper half) or below (lower half) its node.
+// A label may step one row further out to clear a neighbour's circle or count badge.
+// If no spot is clear it drops to icon + count (the name stays in the accessible label).
 function layoutOrbitLabels(
   chips: { x: number; y: number; label: string; above: boolean }[],
   chipRem: number,
   card: { yPct: number; halfW: number; halfH: number },
-  inline: boolean,
+  W: number,
 ): (LabelSpot | null)[] {
-  const W = 344;
-  const H = 372;
+  const H = W * RING_ASPECT;
   const LH = 16;
   const rC = chipRem * 8;
   const pts = chips.map((c) => ({ x: (c.x / 100) * W, y: (c.y / 100) * H }));
   const cy = (card.yPct / 100) * H;
   const cardBox: Box = { x0: W / 2 - card.halfW, x1: W / 2 + card.halfW, y0: cy - card.halfH, y1: cy + card.halfH };
-  const chipBoxes = pts.map((p) => ({ x0: p.x - rC - 4, x1: p.x + rC + 4, y0: p.y - rC - 4, y1: p.y + rC + 4 }));
-  // Inline orbits sit in page flow where the floating chat button overlays
-  // the ring's bottom-right quadrant — keep labels out of that zone.
-  const extras: Box[] = inline ? [{ x0: 326, x1: 400, y0: 225, y1: 290 }] : [];
-  const hits = (a: Box, b: Box) => a.x0 < b.x1 + 2 && a.x1 > b.x0 - 2 && a.y0 < b.y1 + 2 && a.y1 > b.y0 - 2;
-  const placed: Box[] = [];
-  const SLIDES = [0, 14, -14, 28, -28, 42, -42];
-  return chips.map((chip, i) => {
+  const circles = pts.map((p) => ({ x0: p.x - rC, x1: p.x + rC, y0: p.y - rC, y1: p.y + rC }));
+  const badges = pts.map((p) => ({ x0: p.x + rC - 12, x1: p.x + rC + 6, y0: p.y - rC - 6, y1: p.y - rC + 10 }));
+  const hits = (a: Box, b: Box) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+  const options = chips.map((chip, i) => {
     const p = pts[i]!;
-    const w = Math.min(96, chip.label.length * 6.2 + 6);
-    const near = (row: number, up: boolean, dx: number): Box => {
-      const y0 = up ? p.y - 25.6 - 19.2 * row - LH : p.y + 22.4 + 19.2 * row;
-      return { x0: p.x + dx - w / 2, x1: p.x + dx + w / 2, y0, y1: y0 + LH };
-    };
-    const up = chip.above;
-    // Labels always hang vertically on their node — above for top-half
-    // chips, below for bottom-half. Beside/outward labels looked detached
-    // on the left margin and clipped off the right edge at 12+ chips.
-    const rows = 3;
-    const cands: [LabelSpot, Box][] = [];
-    for (let row = 0; row <= rows; row++) {
-      for (const dx of SLIDES) {
-        cands.push([{ side: up ? "above" : "below", row, dx }, near(row, up, dx)]);
-      }
+    const w = Math.min(96, chip.label.length * 5.4 + 4);
+    const opts: { spot: LabelSpot | null; box: Box | null; cost: number }[] = [];
+    for (let row = 0; row < 2; row++) {
+      const y0 = chip.above ? p.y - rC - 10 - 19.2 * row - LH : p.y + rC + 4 + 19.2 * row;
+      const box: Box = { x0: p.x - w / 2, x1: p.x + w / 2, y0, y1: y0 + LH };
+      if (box.x0 < -2 || box.x1 > W + 2 || box.y0 < -16 || box.y1 > H + 24 || hits(box, cardBox)) continue;
+      const clashes =
+        3 * badges.filter((b) => hits(box, b)).length +
+        2 * circles.filter((c, j) => j !== i && hits(box, c)).length;
+      opts.push({ spot: { up: chip.above, row }, box, cost: clashes + row });
     }
-    for (let row = 0; row <= 2; row++) {
-      for (const dx of SLIDES) {
-        cands.push([{ side: up ? "below" : "above", row, dx }, near(row, !up, dx)]);
-      }
-    }
-    const free = ([, b]: [LabelSpot, Box]) =>
-      b.x0 >= -8 && b.x1 <= W + 8 && b.y0 >= -16 && b.y1 <= H + 16 &&
-      !hits(b, cardBox) &&
-      extras.every((e) => !hits(b, e)) &&
-      chipBoxes.every((c, j) => j === i || !hits(b, c)) &&
-      placed.every((q) => !hits(b, q));
-    const hit = cands.find(free);
-    if (!hit) return null;
-    placed.push(hit[1]);
-    return hit[0];
+    opts.push({ spot: null, box: null, cost: 10 });
+    return opts.sort((a, b) => a.cost - b.cost);
   });
+  let best = Infinity;
+  let bestPick: (LabelSpot | null)[] = [];
+  const pick: (LabelSpot | null)[] = [];
+  const placed: Box[] = [];
+  const search = (i: number, cost: number) => {
+    if (cost >= best) return;
+    if (i === chips.length) {
+      best = cost;
+      bestPick = pick.slice();
+      return;
+    }
+    for (const o of options[i]!) {
+      const box = o.box;
+      if (box && placed.some((q) => hits(q, box))) continue;
+      pick.push(o.spot);
+      if (box) placed.push(box);
+      search(i + 1, cost + o.cost);
+      pick.pop();
+      if (box) placed.pop();
+    }
+  };
+  search(0, 0);
+  return bestPick;
 }
 
-function labelTransform({ side, row, dx }: LabelSpot, chipRem: number) {
-  const x = dx === 0 ? "-50%" : `calc(-50% + ${dx}px)`;
-  if (side === "above") return `translate(${x}, calc(-100% - ${1.6 + 1.2 * row}rem))`;
-  if (side === "below") return `translate(${x}, ${1.4 + 1.2 * row}rem)`;
-  const off = `${chipRem / 2 + 0.375}rem`;
-  return side === "left" ? `translate(calc(-100% - ${off}), -50%)` : `translate(${off}, -50%)`;
+function labelTransform({ up, row }: LabelSpot, chipRem: number) {
+  const gap = 1.2 * row;
+  return up
+    ? `translate(-50%, calc(-100% - ${chipRem / 2 + 0.625 + gap}rem))`
+    : `translate(-50%, ${chipRem / 2 + 0.25 + gap}rem)`;
 }
 
 export interface OrbitNavigatorProps {
@@ -267,6 +268,19 @@ export function OrbitNavigator({
   const [breadcrumb, setBreadcrumb] = React.useState<BreadcrumbStep[]>([]);
   const [activeChip, setActiveChip] = React.useState<string | null>(null);
   const [cardExpanded, setCardExpanded] = React.useState(false);
+  const [ringW, setRingW] = React.useState(344);
+  const ringObserver = React.useRef<ResizeObserver | null>(null);
+  const ringRef = React.useCallback((el: HTMLDivElement | null) => {
+    ringObserver.current?.disconnect();
+    ringObserver.current = null;
+    if (!el) return;
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect.width;
+      if (w) setRingW(w);
+    });
+    ro.observe(el);
+    ringObserver.current = ro;
+  }, []);
 
   const fetchNode = React.useCallback(
     async (type: string, id: string) => {
@@ -385,29 +399,25 @@ export function OrbitNavigator({
 
   const orbitChips = node?.orbits ?? [];
   const chipCount = orbitChips.length;
-  // Ring geometry: radius as % of box width; the box is slightly taller
-  // than wide (aspect 1/1.06) so bottom-row labels get a margin.
-  // 35% (was 39) — at 39% the outermost nodes' 80px labels overflowed the
-  // content box: a node at x≈89% centers its w-20 label at the 89% mark, so
-  // ~15px of the label clipped off the right edge ("Customers" → "ustomers").
-  const radiusPercent = 35;
-  const CENTER_Y = 46;
-  const W_TO_H = 100 / 108;
+  // Ring geometry: nodes sit on an oval (RING_RX × RING_RY, both % of the box)
+  // centred in the box. The oval is taller than a circle so the side columns
+  // have room for labels between neighbouring nodes.
+  const CENTER_Y = 50;
   const chipRem = chipCount > 14 ? 1.8 : chipCount > 10 ? 2.25 : 2.5;
   const chipSize = `${chipRem}rem`;
   const labelSpots = layoutOrbitLabels(
     orbitChips.map((chip, i) => {
       const angle = (chipCount === 1 ? -90 : -90 + (360 / chipCount) * i) * (Math.PI / 180);
       return {
-        x: 50 + radiusPercent * Math.cos(angle),
-        y: CENTER_Y + radiusPercent * W_TO_H * Math.sin(angle),
+        x: 50 + RING_RX * Math.cos(angle),
+        y: CENTER_Y + RING_RY * Math.sin(angle),
         label: chip.label,
         above: Math.sin(angle) < -0.15,
       };
     }),
     chipRem,
     { yPct: CENTER_Y, halfW: 62, halfH: 60 },
-    inline,
+    ringW,
   );
 
   const content = (
@@ -484,13 +494,14 @@ export function OrbitNavigator({
           <div className="flex flex-col items-center px-2 pt-4 pb-8">
             {/* ── Orbit ring (center card + circular chips) ──
                 Geometry: the ring uses the full content width. Each chip's
-                CIRCLE is anchored exactly on the ring (the label hangs below
+                CIRCLE is anchored exactly on the ring (the label hangs above or below
                 as an absolutely-positioned caption so it never shifts the
                 anchor). Count rides as a corner badge — one visual unit
                 per node keeps the ring readable at 12+ chips. */}
             <div
+              ref={ringRef}
               className="relative w-full"
-              style={{ maxWidth: "23rem", aspectRatio: "1 / 1.08" }}
+              style={{ maxWidth: "23rem", aspectRatio: `1 / ${RING_ASPECT}` }}
             >
               {/* Orbit chips in a ring — fade + scale behind when card is expanded */}
               {chipCount > 0 ? (
@@ -500,8 +511,8 @@ export function OrbitNavigator({
                     className="absolute left-1/2 rounded-full border transition-all duration-300"
                     style={{
                       top: `${CENTER_Y}%`,
-                      width: `${radiusPercent * 2}%`,
-                      aspectRatio: "1 / 1",
+                      width: `${RING_RX * 2}%`,
+                      height: `${RING_RY * 2}%`,
                       borderColor: "var(--color-line)",
                       opacity: cardExpanded ? 0 : 1,
                       transform: cardExpanded
@@ -514,8 +525,8 @@ export function OrbitNavigator({
                     const angle =
                       (chipCount === 1 ? -90 : -90 + (360 / chipCount) * i) *
                       (Math.PI / 180);
-                    const x = 50 + radiusPercent * Math.cos(angle);
-                    const y = CENTER_Y + radiusPercent * W_TO_H * Math.sin(angle);
+                    const x = 50 + RING_RX * Math.cos(angle);
+                    const y = CENTER_Y + RING_RY * Math.sin(angle);
                     const isActive = activeChip === chip.id;
                     const isEmpty = chip.count === 0;
                     // Labels render in a second pass above all chips (below).
@@ -583,23 +594,24 @@ export function OrbitNavigator({
                     );
                   })}
 
-                  {/* Labels — a second pass at z-40 so every label paints above
-                      every chip. Inside-button labels got covered by the next
+                  {/* Labels — a second pass after the chips (same z-layer, later
+                      in DOM) so every label paints above every chip and dims
+                      with the scrim. Inside-button labels got covered by the next
                       chip down the ring ("Workforce" → "orce"); this layer is
                       click-through (pointer-events-none) so taps reach the chips. */}
                   {orbitChips.map((chip, i) => {
                     const angle =
                       (chipCount === 1 ? -90 : -90 + (360 / chipCount) * i) *
                       (Math.PI / 180);
-                    const x = 50 + radiusPercent * Math.cos(angle);
-                    const y = CENTER_Y + radiusPercent * W_TO_H * Math.sin(angle);
+                    const x = 50 + RING_RX * Math.cos(angle);
+                    const y = CENTER_Y + RING_RY * Math.sin(angle);
                     const spot = labelSpots[i];
                     if (!spot) return null;
                     return (
                       <span
                         key={`${chip.id}-label`}
                         aria-hidden
-                        className="pointer-events-none absolute z-40 w-auto max-w-24 whitespace-nowrap text-m-caption font-semibold leading-tight truncate text-center transition-opacity duration-300"
+                        className="pointer-events-none absolute z-20 w-auto max-w-24 whitespace-nowrap text-m-caption font-semibold leading-tight truncate text-center transition-opacity duration-300"
                         style={{
                           left: `${x}%`,
                           top: `${y}%`,

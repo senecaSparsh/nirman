@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { prisma } from "@nirman/db";
-import { getCompany, getUserRole } from "@/lib/server";
+import { getCompany, getUserPermissions } from "@/lib/server";
+import { PERM } from "@/lib/roles";
 import { NoAccess } from "@/components/no-access";
 import { PageHeader } from "@/components/page-header";
 import { PageLoading } from "@/components/page-loading";
@@ -9,7 +10,8 @@ import { AuditTrailView } from "./audit-view";
 
 /**
  * /finance/audit — system-wide audit trail.
- * Server-side RBAC: only OWNER/ADMIN can access.
+ * Server-side RBAC: requires PERM.AUDIT_VIEW — same gate as /api/audit and
+ * the nav entry, so anyone the nav shows the link to can actually open it.
  * Fetches the user list for the filter dropdown and passes it to the client view.
  */
 export default function AuditTrailPage() {
@@ -22,12 +24,11 @@ export default function AuditTrailPage() {
 
 async function AuditTrailContent() {
   await connection();
-  const role = await getUserRole();
+  const __effPerms = await getUserPermissions();
   const company = await getCompany();
 
-  const isSuperuser = role === "OWNER" || role === "ADMIN";
-  if (!isSuperuser) {
-    return <NoAccess what="the audit trail" note="Only the owner and the system administrator can open this." />;
+  if (!__effPerms.includes(PERM.AUDIT_VIEW)) {
+    return <NoAccess what="the audit trail" permission={PERM.AUDIT_VIEW} />;
   }
 
   // Fetch users for the filter dropdown

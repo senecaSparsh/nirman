@@ -105,14 +105,14 @@ test.describe("@flow Sales: customer → unit sale → payment", () => {
     const payResp = await ctx.post(`/api/sales/${sale.saleId}`, {
       data: {
         action: "deposit",
-        depositAmount: 1000000,
+        depositAmount: 500000,
         paymentMode: "BANK_TRANSFER",
         // Reference is deduplicated across sales — a fixed value collides on
         // re-runs → "reference already recorded". Make it unique per run.
         reference: `${TEST_PREFIX}-PAY-${Date.now().toString().slice(-8)}`,
       },
     });
-    expect(payResp.status(), "record deposit").toBeLessThan(300);
+    expect(payResp.status(), `record deposit: ${await payResp.text()}`).toBeLessThan(300);
 
     // ── 5. Verify the sales page renders (UI smoke check) ───────────
     // We don't wait for the sale number to appear (SWR + dev compilation

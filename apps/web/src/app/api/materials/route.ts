@@ -5,6 +5,7 @@ import { ServiceError, generateMaterialCode, logAction, lookupGstByHsn, suggestH
 import { apiHandler, getCompany, json, materialSchema, requireAnyEffectivePermission, requireEffectivePermission, toNum } from "@/lib/server";
 import { PERM } from "@/lib/roles";
 import { withSerializableTransaction } from "@nirman/services";
+import { canonicalUnit } from "@/lib/import-sheet";
 
 /**
  * Auto-fill HSN code and GST rate for a material.
@@ -285,24 +286,67 @@ export const PUT = apiHandler(async (req: NextRequest) => {
     return json({ error: "Expected { items: [...] } array" }, { status: 400 });
   }
 
-  const results = { created: 0, skipped: 0, errors: [] as { row: number; error: string }[] };
+  // dryRun reports what would be created without writing (the onboarding preview).
+  const dryRun = body.dryRun === true;
+
+  // Categories match by name and are created on first use, so an
+  // "item, category" list imports without picking a category first.
+  const categories = await prisma.materialCategory.findMany({ where: { companyId: company.id }, select: { id: true, name: true, unit: true } });
+  const catByName = new Map(categories.map((c) => [c.name.trim().toLowerCase(), c]));
+  const resolveCategory = async (name: string) => {
+    const key = name.trim().toLowerCase();
+    const hit = catByName.get(key);
+    if (hit || dryRun) return hit ?? null;
+    const created = await prisma.materialCategory.create({ data: { companyId: company.id, name: name.trim() } });
+    catByName.set(key, created);
+    return created;
+  };
+
+  const results = {
+    created: 0,
+    wouldCreate: 0,
+    skipped: 0,
+    skippedRows: [] as { row: number; name: string }[],
+    errors: [] as { row: number; error: string }[],
+  };
 
   for (let i = 0; i < items.length; i++) {
-    const item = items[i];
-    const parsed = materialSchema.safeParse(item);
+    const row = i + 1;
+    const raw = (items[i] ?? {}) as Record<string, unknown>;
+    const givenCode = typeof raw.code === "string" && raw.code.trim() ? raw.code.trim() : undefined;
+    const catName = typeof raw.categoryName === "string" && raw.categoryName.trim() ? raw.categoryName.trim() : "General";
+    const givenCategoryId = typeof raw.categoryId === "string" && raw.categoryId ? raw.categoryId : undefined;
+    const unit = typeof raw.unit === "string" && raw.unit.trim() ? canonicalUnit(raw.unit) : undefined;
+    // Category and code are resolved only after the duplicate check, so a skipped row creates nothing.
+    const knownCategoryId = givenCategoryId ?? catByName.get(catName.trim().toLowerCase())?.id ?? "pending";
+    const parsed = materialSchema.safeParse({ ...raw, code: givenCode ?? "pending", categoryId: knownCategoryId, unit });
     if (!parsed.success) {
-      results.errors.push({ row: i + 1, error: parsed.error.issues[0]?.message ?? "Invalid input" });
+      results.errors.push({ row, error: parsed.error.issues[0]?.message ?? "Invalid input" });
       continue;
     }
-    const existing = await prisma.material.findUnique({ where: { companyId_code: { companyId: company.id, code: parsed.data.code } } });
+    const { name } = parsed.data;
+    const existing = givenCode
+      ? await prisma.material.findUnique({ where: { companyId_code: { companyId: company.id, code: givenCode } }, select: { id: true, deletedAt: true } })
+      : await prisma.material.findFirst({ where: { companyId: company.id, deletedAt: null, name: { equals: name, mode: "insensitive" } }, select: { id: true, deletedAt: true } });
     if (existing && !existing.deletedAt) {
       results.skipped++;
+      results.skippedRows.push({ row, name });
+      continue;
+    }
+    if (dryRun) {
+      results.wouldCreate++;
       continue;
     }
     try {
+      const category = givenCategoryId
+        ? { id: givenCategoryId, name: categories.find((c) => c.id === givenCategoryId)?.name ?? catName }
+        : await resolveCategory(catName);
+      if (!category) throw new Error("Category could not be created");
+      const code = givenCode ?? (await generateMaterialCode(category.name, parsed.data.grade ?? null));
+      const data = { ...parsed.data, code, categoryId: category.id };
       // Auto-fill HSN/GST from category / HSN master (same as single POST)
-      const { hsnCode, gstRate } = await autoFillHsnGst(parsed.data, company.id);
-      const { categoryId, baseUnit, ...scalars } = parsed.data;
+      const { hsnCode, gstRate } = await autoFillHsnGst(data, company.id);
+      const { categoryId, baseUnit, ...scalars } = data;
       const dataWithHsn = { ...scalars, hsnCode, gstRate };
 
       await withSerializableTransaction(async (tx) => {
@@ -318,7 +362,7 @@ export const PUT = apiHandler(async (req: NextRequest) => {
             action: "MATERIAL_RESTORE",
             entityType: "Material",
             entityId: existing.id,
-            after: { code: parsed.data.code, name: parsed.data.name },
+            after: { code: data.code, name: data.name },
           });
         } else {
           const mat = await tx.material.create({
@@ -326,7 +370,7 @@ export const PUT = apiHandler(async (req: NextRequest) => {
               ...dataWithHsn,
               company: { connect: { id: company.id } },
               category: { connect: { id: categoryId } },
-              currentCost: parsed.data.standardCost,
+              currentCost: data.standardCost,
             },
           });
           await logAction(tx, {
@@ -350,5 +394,5 @@ export const PUT = apiHandler(async (req: NextRequest) => {
 
   revalidatePath("/materials");
   revalidatePath("/m/materials");
-  return json(results, { status: 200 });
+  return json(results, { status: 200, headers: dryRun ? { "X-Dry-Run": "1" } : undefined });
 });

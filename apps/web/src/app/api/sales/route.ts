@@ -5,6 +5,7 @@ import type { SaleStatus } from "@nirman/db";
 import { sellAsset, computeLateInterest } from "@nirman/services";
 import { apiHandler, getCompany, json, toNum, sellAssetSchema, scopeWhere, assertScopeAllows, requireEffectivePermission} from "@/lib/server";
 import { PERM } from "@/lib/roles";
+import { sumAcceptedSalePrincipalPayments } from "@nirman/services/sale-policy";
 import { parseCursorParams, cursorToWhere, buildCursorResponse } from "@/lib/cursor-pagination";
 
 export const GET = apiHandler(async (req: NextRequest) => {
@@ -57,6 +58,10 @@ export const GET = apiHandler(async (req: NextRequest) => {
 
   const mapped = sales.map((s) => {
       const totalPaid = s.payments.reduce((sum, p) => sum + (p.status === "VOID" || p.chequeStatus === "PENDING" || p.chequeStatus === "BOUNCED" ? 0 : toNum(p.amount) - toNum(p.interestAmount)), 0);
+      const totalRecorded = Math.max(
+        toNum(s.depositAmount ?? 0),
+        sumAcceptedSalePrincipalPayments(s.payments).toNumber(),
+      );
       const parcel = s.landParcelId ? parcelMap.get(s.landParcelId) : null;
       const unit = s.builtUnitId ? unitMap.get(s.builtUnitId) : null;
       return {
@@ -172,6 +177,7 @@ export const GET = apiHandler(async (req: NextRequest) => {
         paymentMode: s.paymentMode,
         notes: s.notes,
         totalPaid,
+        totalRecorded,
         // TDS withheld by the buyer (194-IA) is discharged to the ITD on the
         // seller's behalf — it is not a customer receivable.
         balanceDue: toNum(s.salePrice) + toNum(s.gstAmount) - totalPaid - toNum(s.tdsAmount),

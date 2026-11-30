@@ -238,7 +238,8 @@ export const PATCH = apiHandler(async (req: NextRequest, { params }: { params: P
     if (!rejectPerms.includes(PERM.PO_APPROVE)) {
       throw new ForbiddenError("You need purchase-order approval rights on this project");
     }
-    if (po?.createdById === user.id) {
+    const actingRole = (await getActingRoleForProject(po.projectId)) ?? (await getActingRole());
+    if (po?.createdById === user.id && !canSelfApprovePurchaseOrder(actingRole)) {
       return json({ error: "You cannot reject your own purchase order. Ask another approver to review it." }, { status: 403 });
     }
     try {

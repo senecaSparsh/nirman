@@ -1,14 +1,16 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useHydratedDate } from "@/lib/use-hydrated-date";
+import { isSaleInstallmentOverdue, saleDuesSummary } from "@/lib/sale-dues";
+import { formatCurrency, formatDate, cn, toNum, localDateISO } from "@/lib/utils";
 import {
   ShoppingCart, FileText, Wallet, Scale, CheckCircle2,
   AlertCircle, Phone, Building2, TrendingUp, Search, ArrowRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/empty-state";
-import { formatCurrency, formatDate, cn, toNum} from "@/lib/utils";
-import { saleDuesSummary } from "@/lib/sale-dues";
+
 import type { AssetSaleRow } from "@/lib/types";
 
 // ════════════════════════════════════════════════════════════════
@@ -99,14 +101,18 @@ export function BbaPipelineBoard({
   projects,
   onSelectSale,
   onSendReminders,
+  remindersBusy,
 }: {
   sales: AssetSaleRow[];
   projects: { id: string; name: string }[];
   onSelectSale: (sale: AssetSaleRow) => void;
   onSendReminders?: () => void;
+  remindersBusy?: boolean;
 }) {
   const [projectFilter, setProjectFilter] = useState("");
   const [search, setSearch] = useState("");
+  const now = useHydratedDate();
+  const today = now ? localDateISO(now) : null;
 
   const filtered = useMemo(() => {
     return sales.filter((s) => {
@@ -163,7 +169,7 @@ export function BbaPipelineBoard({
     const bbaDone = bbaRelevant.filter(isBbaSigned).length;
     const bbaPending = bbaRelevant.filter((s) => !isBbaSigned(s)).length;
     const overduePayments = filtered.filter(
-      (s) => s.balanceDue > 0 && s.paymentSchedule?.items.some((i) => i.status === "DUE"),
+      (s) => s.paymentSchedule?.items.some((item) => isSaleInstallmentOverdue(item, today)),
     ).length;
     return {
       total: filtered.length,
@@ -174,7 +180,7 @@ export function BbaPipelineBoard({
       bbaPending,
       overduePayments,
     };
-  }, [filtered]);
+  }, [filtered, today]);
 
   if (sales.length === 0) {
     return (
@@ -230,8 +236,9 @@ export function BbaPipelineBoard({
         </div>
 
         {onSendReminders && (
-          <Button variant="outline" size="sm" onClick={onSendReminders}>
-            <AlertCircle className="mr-1.5 h-3.5 w-3.5" /> Send Reminders
+          <Button variant="outline" size="sm" onClick={onSendReminders} disabled={remindersBusy}>
+            <AlertCircle className="mr-1.5 h-3.5 w-3.5" />
+            {remindersBusy ? "Preparing..." : "Send Reminders"}
           </Button>
         )}
       </div>

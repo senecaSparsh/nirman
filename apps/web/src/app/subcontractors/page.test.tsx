@@ -54,7 +54,7 @@ describe("SubcontractorsPage", () => {
   it("renders the page header with Subcontractors title", async () => {
     const ui = await SubcontractorsPage();
     render(ui);
-    expect(screen.getByText("Subcontractors")).toBeInTheDocument();
+    expect(screen.getByText("Contractors (Thekedar)")).toBeInTheDocument();
   });
 
   it("renders the SubcontractorsView with fetched data", async () => {

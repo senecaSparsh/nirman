@@ -3,6 +3,8 @@ import { prisma } from "@nirman/db";
 import {
   sendRentDueReminders,
   sendPaymentDueReminders,
+  previewRentDueReminders,
+  previewPaymentDueReminders,
   processDueEscalations,
   checkMilestonePayments,
   generateDueRentSchedules,
@@ -26,6 +28,26 @@ import { PERM } from "@/lib/roles";
  * 4. sendRentDueReminders — WhatsApp/Email tenants with overdue rent
  * 5. sendPaymentDueReminders — WhatsApp/Email customers with due BBA payments
  */
+/**
+ * GET /api/sales/send-reminders
+ *
+ * Read-only preview of what the POST would send — who/how many customers the
+ * reminders would reach and for how much. Drives the confirm dialog so a
+ * single stray click can't blast real WhatsApp/email at customers.
+ * Same permission as POST (it reveals per-customer overdue data).
+ */
+export const GET = apiHandler(async (_req: NextRequest) => {
+  await requirePermission(PERM.SALES_MANAGE);
+  const company = await getCompany();
+
+  const [rentReminders, saleReminders] = await Promise.all([
+    previewRentDueReminders(company.id),
+    previewPaymentDueReminders(company.id),
+  ]);
+
+  return json({ ok: true, rentReminders, saleReminders });
+});
+
 export const POST = apiHandler(async (_req: NextRequest) => {
   const _user = await requirePermission(PERM.SALES_MANAGE);
   const company = await getCompany();

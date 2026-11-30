@@ -639,7 +639,7 @@ export async function rejectPurchaseOrder(
     if (po.status !== "DRAFT") throw new ServiceError(`Cannot reject PO in status ${po.status}`);
 
     // Prevent self-rejection — the creator cannot reject their own PO.
-    if (rejectedById && po.createdById && rejectedById === po.createdById) {
+    if (rejectedById && po.createdById && rejectedById === po.createdById && !canSelfApprovePurchaseOrder(rejectorRole)) {
       throw new ServiceError(
         "You cannot reject a purchase order you created.",
         403,

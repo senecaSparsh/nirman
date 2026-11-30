@@ -1,3 +1,4 @@
+if (process.env.ALLOW_DEV_DB_WRITES !== "1") { console.error("refusing: this script writes to the dev database that holds SRG REALCON's books. Set ALLOW_DEV_DB_WRITES=1 only against a scratch database."); process.exit(2); }
 import { chromium } from "playwright";
 const BASE = "http://localhost:3000";
 const ctx = await (await chromium.launch()).newContext();

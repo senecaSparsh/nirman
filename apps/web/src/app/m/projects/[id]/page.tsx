@@ -119,7 +119,7 @@ export default function MobileProjectDetailPage({
           equipment: { select: { id: true, name: true, category: true, status: true } }}}),
     ]);
 
-  const availableUnits = units.filter((u) => u.status === "AVAILABLE" || u.status === "PLANNED" || u.status === "UNDER_CONSTRUCTION");
+  const availableUnits = units.filter((u) => (u.status === "AVAILABLE" || u.status === "PLANNED" || u.status === "UNDER_CONSTRUCTION") && u.saleId == null);
   const soldUnits = units.filter((u) => u.saleId != null);
   const totalProjectCost = project.totalProjectCost ? toNum(project.totalProjectCost) : 0;
   const totalBudget = project.totalBudget ? toNum(project.totalBudget) : 0;

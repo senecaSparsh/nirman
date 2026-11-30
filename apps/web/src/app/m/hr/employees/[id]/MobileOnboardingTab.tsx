@@ -177,7 +177,7 @@ export type OnboardingEmployeeData = {
 
 const ONBOARDING_TABS = ["profile", "account", "salary", "offer", "agreement", "appointment", "idcard", "deposit", "dossier", "offboard"] as const;
 
-const HIERARCHY_LABELS = ["Management", "Manager", "Engineer", "Supervisor", "Skilled", "Labor"];
+const HIERARCHY_LABELS = ["Management", "Manager", "Engineer", "Supervisor", "Skilled", "Labor", "Helper", "Trainee", "Contract", "Daily Wage"];
 
 export function MobileOnboardingTab({
   employee,
@@ -605,6 +605,10 @@ function HireDetailsEditor({
             { value: "4", label: "H4 · Supervisor" },
             { value: "5", label: "H5 · Skilled" },
             { value: "6", label: "H6 · Labor" },
+            { value: "7", label: "H7 · Helper" },
+            { value: "8", label: "H8 · Trainee" },
+            { value: "9", label: "H9 · Contract" },
+            { value: "10", label: "H10 · Daily Wage" },
           ]}
         />
       </div>

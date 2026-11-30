@@ -233,6 +233,7 @@ export type AttendanceWithTier = {
   geoFenceDistance: number | null;
   tier: AttendanceTier;
   dprApproved: boolean;
+  pendingDprId: string | null;
 };
 
 /**
@@ -298,6 +299,21 @@ export async function getAttendanceWithTiers(opts: {
     approvedDprKeys.add(`${d.projectId}|${d.date.toISOString().slice(0, 10)}`);
   }
 
+  const pendingDprs = projectIds.length > 0
+    ? await prisma.dailyProgressReport.findMany({
+        where: {
+          projectId: { in: projectIds },
+          date: { gte: dateFrom, lte: dateTo },
+          approvalStatus: { not: "APPROVED" },
+        },
+        select: { id: true, projectId: true, date: true },
+      })
+    : [];
+  const pendingDprByKey = new Map<string, string>();
+  for (const d of pendingDprs) {
+    pendingDprByKey.set(`${d.projectId}|${d.date.toISOString().slice(0, 10)}`, d.id);
+  }
+
   return records.map((r) => {
     const dateKey = r.date.toISOString().slice(0, 10);
     const dprApproved = r.projectId
@@ -311,6 +327,10 @@ export async function getAttendanceWithTiers(opts: {
       geoFenceOk: r.geoFenceOk,
       offSiteReview: r.offSiteReview,
     });
+
+    const pendingDprId = r.projectId
+      ? (pendingDprByKey.get(`${r.projectId}|${dateKey}`) ?? null)
+      : null;
 
     return {
       id: r.id,
@@ -329,6 +349,7 @@ export async function getAttendanceWithTiers(opts: {
       geoFenceDistance: r.geoFenceDistance,
       tier,
       dprApproved,
+      pendingDprId,
     };
   });
 }
@@ -1678,19 +1699,28 @@ export async function generatePayroll(input: GeneratePayrollInput) {
     const zeroGrossEmployees: string[] = [];
     const noDeductionEmployees: string[] = [];
     const sparseMarkedEmployees: string[] = [];
+    const skippedNoAttendance: string[] = [];
+    const skippedJoinAfter: string[] = [];
+    let linesCreated = 0;
 
     for (const emp of employees) {
       const attendances = attendancesByEmployee.get(emp.id) ?? [];
       // For DAILY wage workers, no attendance means nothing to pay — skip.
       // For MONTHLY/FIXED employees, salary is owed even without daily
       // attendance records, so we synthesize a full-month line.
-      if (attendances.length === 0 && emp.wageType === "DAILY") continue;
+      if (attendances.length === 0 && emp.wageType === "DAILY") {
+        skippedNoAttendance.push(emp.name);
+        continue;
+      }
 
       // ── Join-date boundary ──
       // Someone hired after the period ends is owed nothing; a mid-month
       // joiner is owed only their eligible working days, not the full month.
       const joinDateOnly = emp.joinDate ? dateOnlyUTC(emp.joinDate) : null;
-      if (joinDateOnly && joinDateOnly > endDate) continue;
+      if (joinDateOnly && joinDateOnly > endDate) {
+        skippedJoinAfter.push(emp.name);
+        continue;
+      }
       const eligibleDays = joinDateOnly && joinDateOnly > startDate
         ? computeWorkingDays(joinDateOnly, endDate)
         : workingDays;
@@ -1821,6 +1851,7 @@ export async function generatePayroll(input: GeneratePayrollInput) {
           components: { create: lineComponents },
         },
       });
+      linesCreated += 1;
 
       // A worker who put in days but earned ₹0 almost always has no dailyRate
       // set (quick-added day labour without an agreed wage). Track them so we
@@ -1862,7 +1893,7 @@ export async function generatePayroll(input: GeneratePayrollInput) {
       entityId: period.id,
       after: { month: input.month, year: input.year, employees: employees.length, totalNet: totalNet.toString(), zeroGrossEmployees, sparseMarkedEmployees },
     });
-    return { period: updated, zeroGrossEmployees, noDeductionEmployees, sparseMarkedEmployees };
+    return { period: updated, zeroGrossEmployees, noDeductionEmployees, sparseMarkedEmployees, linesCreated, skippedNoAttendance, skippedJoinAfter };
   });
 
   // Flag ₹0-earners AFTER the tx commits — emitting inside the Serializable
@@ -1897,6 +1928,21 @@ export async function generatePayroll(input: GeneratePayrollInput) {
   if (result.sparseMarkedEmployees.length > 0) {
     payrollWarnings.push(
       `${result.sparseMarkedEmployees.length} salaried employee${result.sparseMarkedEmployees.length === 1 ? "" : "s"} computed ₹0 pay — attendance marked on only a fraction of working days (unmarked days count as absent): ${result.sparseMarkedEmployees.slice(0, 5).join(", ")}`,
+    );
+  }
+  // A zero-line period is almost always a setup/timing mistake (wrong month,
+  // staff not hired yet, no attendance marked) — say why instead of leaving
+  // a silently-empty draft.
+  if (result.linesCreated === 0) {
+    const parts: string[] = [];
+    if (result.skippedJoinAfter.length > 0) {
+      parts.push(`${result.skippedJoinAfter.length} joined after this period`);
+    }
+    if (result.skippedNoAttendance.length > 0) {
+      parts.push(`${result.skippedNoAttendance.length} daily-wage with no attendance marked`);
+    }
+    payrollWarnings.push(
+      `No payable employees for this period${parts.length > 0 ? ` — ${parts.join("; ")}` : " — no active employees found"}. Check the month, join dates, and attendance.`,
     );
   }
   return Object.assign(result.period, { payrollWarnings });
@@ -2840,7 +2886,7 @@ export async function subAdminApproveDpr(dprId: string, approverId: string, note
 
 export async function adminApproveDpr(dprId: string, approverId: string, notes?: string, actorRole?: string) {
   const { updated, companyId } = await withSerializableTransaction(async (tx) => {
-    const dpr = await tx.dailyProgressReport.findUnique({ where: { id: dprId } });
+    const dpr = await tx.dailyProgressReport.findUnique({ where: { id: dprId }, include: { _count: { select: { materialLines: true } } } });
     if (!dpr) throw new HrError("DPR not found", 404);
     if (dpr.approvalStatus !== "SUB_ADMIN_APPROVED") {
       throw new HrError(`DPR must be Sub-Admin approved first (current: ${dpr.approvalStatus})`, 409);
@@ -2849,6 +2895,15 @@ export async function adminApproveDpr(dprId: string, approverId: string, notes?:
     // unless the OWNER, where no higher approver exists.
     if (dpr.submittedById === approverId && !canWaiveSelfApproval(actorRole)) {
       throw new HrError("You cannot approve your own DPR. Ask another admin to review it.", 403);
+    }
+    if ((dpr._count?.materialLines ?? 0) > 0) {
+      const siteStore = await tx.stockLocation.findFirst({
+        where: { projectId: dpr.projectId, type: "PROJECT_SITE", deletedAt: null },
+        select: { id: true },
+      });
+      if (!siteStore) {
+        throw new HrError("This DPR consumes materials, but its project has no site store to issue them from. Create a project site location, then approve.", 409);
+      }
     }
     const updated = await tx.dailyProgressReport.update({
       where: { id: dprId },
@@ -3519,6 +3574,11 @@ export async function generateMaterialIssueFromDPR(
       postedById: userId,
       totalCost,
     });
+
+    // Keep the project cost caches honest in the same tx — issue.ts does this
+    // for manual issues; the DPR bridge must too, or costPerSqft /
+    // totalProjectCost stay stale until the next unrelated mutation.
+    await reallocateProjectCosts(tx, dpr.projectId);
 
     // 10. Mark the DPR's costPostedDate
     await tx.dailyProgressReport.update({

@@ -38,10 +38,9 @@ describe("PageLoading", () => {
     expect(wrapper.className).toContain("my-class");
   });
 
-  it("renders animate-pulse on label in default variant", () => {
+  it("renders the label without pulse animation in default variant", () => {
     const { container } = render(<PageLoading label="Loading…" />);
-    const pulse = container.querySelector(".animate-pulse");
-    expect(pulse).not.toBeNull();
-    expect(pulse?.textContent).toBe("Loading…");
+    expect(container.querySelector(".animate-pulse")).toBeNull();
+    expect(container.querySelector("span")?.textContent).toBe("Loading…");
   });
 });

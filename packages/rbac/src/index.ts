@@ -394,6 +394,30 @@ export const PERMISSION_MODULES: {
   },
 ];
 
+/**
+ * Modules a company can switch off (Settings → Modules). A switched-off
+ * module's permissions are removed from every member, so its nav entries,
+ * pages and APIs disappear together. Core modules (projects, inventory,
+ * procurement, finance, tasks, admin) stay on: other flows depend on them.
+ */
+export const OPTIONAL_MODULE_KEYS = ["sales", "assets", "hr", "subcontractor", "vehicles", "gate", "safety", "quality", "calls"] as const;
+export type OptionalModuleKey = (typeof OPTIONAL_MODULE_KEYS)[number];
+
+/** Starting module set per business type — the owner can change it any time. */
+export const MODULE_PRESETS: Record<string, OptionalModuleKey[]> = {
+  CONTRACTOR: ["hr", "subcontractor", "vehicles", "gate", "safety", "quality"],
+  DEVELOPER: ["sales", "assets", "hr", "subcontractor", "gate", "safety", "quality"],
+  TRADER: ["sales", "vehicles", "gate"],
+};
+
+export function withoutDisabledModules(permissions: string[], disabledModules: readonly string[] | null | undefined): string[] {
+  if (!disabledModules?.length) return permissions;
+  const blocked = new Set(
+    PERMISSION_MODULES.filter((m) => disabledModules.includes(m.key) && (OPTIONAL_MODULE_KEYS as readonly string[]).includes(m.key)).flatMap((m) => m.permissions),
+  );
+  return blocked.size ? permissions.filter((p) => !blocked.has(p)) : permissions;
+}
+
 export const ROLES: Record<Role, RoleDef> = {
   // ── Tier 1: Executive ──
   OWNER: {
@@ -486,6 +510,7 @@ export const ROLES: Record<Role, RoleDef> = {
       PERM.GATE_PASS_VIEW, PERM.GATE_PASS_APPROVE,
       PERM.LEGAL_MANAGE,
       PERM.CALL_VIEW, PERM.CALL_ANALYTICS,
+      PERM.AUDIT_VIEW,
     ],
     canManageUsers: false,
     canAssignTasks: false,
@@ -636,6 +661,7 @@ export const ROLES: Record<Role, RoleDef> = {
       PERM.RA_PAY,
       PERM.VEHICLE_VIEW,
       PERM.GATE_PASS_VIEW,
+      PERM.AUDIT_VIEW,
     ],
     canManageUsers: false,
     canAssignTasks: false,

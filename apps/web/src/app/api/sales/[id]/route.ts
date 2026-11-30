@@ -5,6 +5,7 @@ import { cancelSale, completeSale, markRegistryDone, recordDeposit, recordPaymen
 import { apiHandler, getCompany, json, toNum, paymentSchema, depositSchema, completeSaleSchema, requireEffectivePermission, scopeWhere } from "@/lib/server";
 import { PERM } from "@/lib/roles";
 import { formatCurrency } from "@/lib/utils";
+import { sumAcceptedSalePrincipalPayments } from "@nirman/services/sale-policy";
 
 /**
  * GET /api/sales/[id] — sale detail with payments, land parcel, built unit.
@@ -36,7 +37,11 @@ export const GET = apiHandler(async (_req: NextRequest, { params }: { params: Pr
       : null,
   ]);
 
-  const totalPaid = s.payments.reduce((sum, p) => sum + (p.status === "VOID" ? 0 : toNum(p.amount) - toNum(p.interestAmount)), 0);
+  const totalPaid = s.payments.reduce((sum, p) => sum + (p.status === "VOID" || p.chequeStatus === "PENDING" || p.chequeStatus === "BOUNCED" ? 0 : toNum(p.amount) - toNum(p.interestAmount)), 0);
+  const totalRecorded = Math.max(
+    toNum(s.depositAmount ?? 0),
+    sumAcceptedSalePrincipalPayments(s.payments).toNumber(),
+  );
   return json({
     id: s.id,
     saleNumber: s.saleNumber,
@@ -153,6 +158,7 @@ export const GET = apiHandler(async (_req: NextRequest, { params }: { params: Pr
         }
       : null,
     totalPaid,
+    totalRecorded,
     // TDS withheld by the buyer (194-IA) is discharged to the ITD on the
     // seller's behalf — it is not a customer receivable.
     balanceDue: toNum(s.salePrice) + toNum(s.gstAmount) - totalPaid - toNum(s.tdsAmount),
@@ -304,6 +310,7 @@ export const POST = apiHandler(async (req: NextRequest, { params }: { params: Pr
         depositAmount: parsed.data.depositAmount,
         paymentMode: parsed.data.paymentMode,
         reference: parsed.data.reference ?? undefined,
+        paymentDate: parsed.data.paymentDate ? new Date(parsed.data.paymentDate) : undefined,
         userId: user.id,
         // Cheque details
         chequeNo: parsed.data.chequeNo ?? undefined,
@@ -417,6 +424,7 @@ export const POST = apiHandler(async (req: NextRequest, { params }: { params: Pr
         amount: parsed.data.amount,
         mode: parsed.data.mode,
         reference: parsed.data.reference ?? undefined,
+        paymentDate: parsed.data.paymentDate ? new Date(parsed.data.paymentDate) : undefined,
         userId: user.id,
         // Cheque details
         chequeNo: parsed.data.chequeNo ?? undefined,

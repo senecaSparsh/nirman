@@ -15,6 +15,13 @@ vi.mock("@nirman/db", () => authMocks.dbFactory());
 // revalidatePath is called on success — mock it (vitest.setup.ts already
 // mocks next/cache globally, but be explicit for clarity in route tests).
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn(), unstable_cache: (fn: unknown) => fn }));
+const svc = vi.hoisted(() => ({
+  generateMaterialCode: vi.fn(async (_category: string, _grade: string | null) => "GEN-001"),
+}));
+vi.mock("@nirman/services", async () => ({
+  ...(await vi.importActual<typeof import("@nirman/services")>("@nirman/services")),
+  generateMaterialCode: svc.generateMaterialCode,
+}));
 
 // Suppress console.error from apiHandler during intentional error-path tests.
 vi.spyOn(console, "error").mockImplementation(() => {});
@@ -199,6 +206,69 @@ describe("PUT /api/materials (bulk import)", () => {
       {},
     );
     expect(res.status).toBe(403);
+  });
+
+  it("dry run reports what would be created and writes nothing", async () => {
+    mockPrisma().material!.create.mockClear();
+    mockPrisma().materialCategory!.create.mockClear();
+    mockPrisma().auditLog!.create.mockClear();
+    const res = await PUT(makeRequest("/api/materials", { method: "PUT", body: { dryRun: true, items: [{ code: "C-1", name: "Cement", categoryName: "Cement" }] } }), {});
+    const body = await getJson<{ wouldCreate: number; created: number }>(res);
+    expect(body.wouldCreate).toBe(1);
+    expect(body.created).toBe(0);
+    expect(mockPrisma().material!.create).not.toHaveBeenCalled();
+    expect(mockPrisma().materialCategory!.create).not.toHaveBeenCalled();
+    expect(mockPrisma().auditLog!.create).not.toHaveBeenCalled();
+    expect(res.headers.get("X-Dry-Run")).toBe("1");
+  });
+
+  it("a same-name item without a code is skipped by name and named in the result", async () => {
+    mockPrisma().material!.findFirst.mockResolvedValueOnce({ id: "m-old", deletedAt: null });
+    mockPrisma().materialCategory!.create.mockClear();
+    const res = await PUT(makeRequest("/api/materials", { method: "PUT", body: { items: [{ name: "Cement OPC", categoryName: "Cement" }] } }), {});
+    const body = await getJson<{ skipped: number; skippedRows: { row: number; name: string }[] }>(res);
+    expect(body.skipped).toBe(1);
+    expect(body.skippedRows).toEqual([{ row: 1, name: "Cement OPC" }]);
+    expect(mockPrisma().materialCategory!.create).not.toHaveBeenCalled();
+  });
+
+  it("creates a missing category by name and canonicalises the unit", async () => {
+    mockPrisma().materialCategory!.findMany.mockResolvedValueOnce([]);
+    mockPrisma().materialCategory!.create.mockResolvedValueOnce({ id: "cat-steel", name: "Steel", unit: "NOS" });
+    mockPrisma().material!.create.mockClear();
+    const res = await PUT(makeRequest("/api/materials", { method: "PUT", body: { items: [{ code: "STL-1", name: "TMT Bar", categoryName: "Steel", unit: "kgs" }] } }), {});
+    const body = await getJson<{ created: number }>(res);
+    expect(body.created).toBe(1);
+    expect(mockPrisma().materialCategory!.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ name: "Steel" }) }));
+    expect(mockPrisma().material!.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ unit: "KG" }) }));
+  });
+
+  it("generates a code for an item with no code and creates its category by name", async () => {
+    mockPrisma().materialCategory!.findMany.mockResolvedValueOnce([]);
+    mockPrisma().materialCategory!.create.mockResolvedValueOnce({ id: "cat-gen", name: "General", unit: "NOS" });
+    mockPrisma().material!.findFirst.mockResolvedValueOnce(null);
+    mockPrisma().material!.create.mockClear();
+    const res = await PUT(makeRequest("/api/materials", { method: "PUT", body: { items: [{ name: "River Sand" }] } }), {});
+    const body = await getJson<{ created: number; errors: unknown[] }>(res);
+    expect(body.created).toBe(1);
+    expect(body.errors).toEqual([]);
+    expect(svc.generateMaterialCode).toHaveBeenCalledWith("General", null);
+    expect(mockPrisma().materialCategory!.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ name: "General" }) }));
+    expect(mockPrisma().material!.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ code: "GEN-001", name: "River Sand", category: { connect: { id: "cat-gen" } } }) }),
+    );
+  });
+
+  it("reuses an existing category by name, ignoring case", async () => {
+    mockPrisma().materialCategory!.findMany.mockResolvedValueOnce([{ id: "cat-cement", name: "Cement", unit: "BAG" }]);
+    mockPrisma().materialCategory!.create.mockClear();
+    mockPrisma().material!.create.mockClear();
+    const res = await PUT(makeRequest("/api/materials", { method: "PUT", body: { items: [{ code: "C-9", name: "OPC 43", categoryName: "cement" }] } }), {});
+    expect((await getJson<{ created: number }>(res)).created).toBe(1);
+    expect(mockPrisma().materialCategory!.create).not.toHaveBeenCalled();
+    expect(mockPrisma().material!.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ category: { connect: { id: "cat-cement" } } }) }),
+    );
   });
 
   it("creates valid items and skips duplicates", async () => {

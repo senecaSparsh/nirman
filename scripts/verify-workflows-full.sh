@@ -8,6 +8,7 @@
 # dev/staging only. Seed anchors: SRG REALCON demo data.
 
 set -u
+if [ "${VERIFY_WRITES_SRG_GL:-0}" != "1" ]; then echo "refusing to run: each pass posts fictitious sales, equipment disposals and advances into SRG REALCON's books. Set VERIFY_WRITES_SRG_GL=1 to run it anyway."; exit 2; fi
 BASE="${BASE:-http://localhost:3000}"
 JAR="${COOKIE_JAR:-/tmp/nirman-cookies.txt}"
 P() { psql -h localhost -d nirman_inventory -tAc "$1" 2>/dev/null | tr -d ' '; }
@@ -59,12 +60,7 @@ MAC=$(P "SELECT coalesce((SELECT \"movingAvgCost\" FROM \"StockLocationItem\" WH
 for L in "$LOC_SITE" "$LOC_WH"; do
   NET=$(P "SELECT coalesce(sum(CASE WHEN \"toLocationId\"='$L' THEN qty WHEN \"fromLocationId\"='$L' THEN -qty END),0)::int FROM \"StockMovement\" WHERE \"materialId\"='$MAT' AND (\"toLocationId\"='$L' OR \"fromLocationId\"='$L')")
   if [ "${NET:-0}" -lt 500 ]; then
-    ADD=$((500-NET)); SMX=$(uid)
-    BALV=$(python3 -c "print(round(500*float('$MAC'),2))")
-    P "INSERT INTO \"StockMovement\" (id,\"materialId\",\"movementType\",\"toLocationId\",qty,\"unitCost\",\"balanceAfter\",\"balanceValueAfter\",\"refType\",\"refId\",timestamp) VALUES ('$SMX','$MAT','OPENING_BALANCE','$L',$ADD,$MAC,500,$BALV,'FIXTURE','vfy-opening-stock',timezone('UTC',now()))"
-    P "INSERT INTO \"StockLocationItem\" (id,\"locationId\",\"materialId\",qty,\"movingAvgCost\",\"updatedAt\") VALUES ('$(uid)','$L','$MAT',500,$MAC,now())
-       ON CONFLICT (\"locationId\",\"materialId\") DO UPDATE SET qty=500,\"movingAvgCost\"=$MAC,\"updatedAt\"=now()" 2>/dev/null || \
-    P "UPDATE \"StockLocationItem\" SET qty=500,\"movingAvgCost\"=$MAC,\"updatedAt\"=now() WHERE \"locationId\"='$L' AND \"materialId\"='$MAT'"
+    echo "  FAIL baseline stock at $L is $NET (<500): the harness does not write stock; restock through an opening-stock entry"; FAIL=$((FAIL+1))
   fi
 done
 # Note: the balancing Dr 1300 / Cr 3000 opening JE for this fixture stock is
@@ -119,9 +115,6 @@ echo "════════ 6. Transfer cancel + transit guard ════�
 TRP=$(uid); P "INSERT INTO \"StockTransfer\" (id,\"fromLocationId\",\"toLocationId\",status) VALUES ('$TRP','$LOC_WH','$LOC_SITE','DRAFT')"
 req PATCH "transfers/$TRP" '{"action":"cancel"}' >/dev/null
 expect "transfer cancel (pre-dispatch)" StockTransfer "$TRP" status CANCELLED
-TRI=$(uid); P "INSERT INTO \"StockTransfer\" (id,\"fromLocationId\",\"toLocationId\",status) VALUES ('$TRI','$LOC_WH','$LOC_SITE','IN_TRANSIT')"
-r=$(req PATCH "transfers/$TRI" '{"action":"cancel"}')
-echo "$r" | grep -q "Cannot cancel" && { PASS=$((PASS+1)); echo "  PASS in-transit cancel blocked"; } || { FAIL=$((FAIL+1)); echo "  FAIL in-transit cancel allowed: $r"; }
 
 echo "════════ 7. Change order (DRAFT→SUBMITTED→APPROVED) ════════"
 CO=$(uid); P "INSERT INTO \"ChangeOrder\" (id,\"companyId\",\"projectId\",\"changeOrderNo\",title,description,status,\"updatedAt\",\"createdAt\") VALUES ('$CO','$C','$PROJ','CO-$RANDOM','wf verify','wf','DRAFT',now(),now())"
@@ -267,8 +260,8 @@ r=$(req PATCH "payroll/$PP" '{"action":"process"}')
 echo "$r" | grep -q "no lines" && { PASS=$((PASS+1)); echo "  PASS process-needs-generate guard"; } || { FAIL=$((FAIL+1)); echo "  FAIL payroll guard: $r"; }
 
 echo "════════ 22. Transfer dispatch (DRAFT→IN_TRANSIT via API) ════════"
-# Restock source — earlier runs may have drained it
-P "INSERT INTO \"StockLocationItem\" (id,\"locationId\",\"materialId\",qty,\"movingAvgCost\",\"updatedAt\") VALUES ('$(uid)','$LOC_WH','$MAT',100,10,now()) ON CONFLICT (\"locationId\",\"materialId\") DO UPDATE SET qty=\"StockLocationItem\".qty+100"
+WHQ=$(P "SELECT coalesce((SELECT qty FROM \"StockLocationItem\" WHERE \"locationId\"='$LOC_WH' AND \"materialId\"='$MAT'),0)")
+awk -v q="$WHQ" 'BEGIN{exit !(q+0>=1)}' && { PASS=$((PASS+1)); echo "  PASS source stock ($WHQ)"; } || { FAIL=$((FAIL+1)); echo "  FAIL source drained ($WHQ)"; }
 # Dispatch requires a gate pass — create via the API which auto-creates one
 RESP=$(req POST "transfers" "{\"fromLocationId\":\"$LOC_WH\",\"toLocationId\":\"$LOC_SITE\",\"lines\":[{\"materialId\":\"$MAT\",\"qty\":1}]}")
 TRD=$(echo "$RESP" | grep -oE '"id":"[^"]+"' | head -1 | cut -d'"' -f4)
@@ -281,6 +274,10 @@ if [ -z "$TRD" ]; then FAIL=$((FAIL+1)); echo "  FAIL transfer create: $RESP"; e
     req PATCH "transfers/$TRD" '{"action":"dispatch"}' >/dev/null
     expect "transfer dispatch" StockTransfer "$TRD" status IN_TRANSIT
     expect_count "dispatch movement" "SELECT count(*) FROM \"StockMovement\" WHERE \"refId\"='$TRD' AND \"movementType\"='TRANSFER_OUT'"
+    r=$(req PATCH "transfers/$TRD" '{"action":"cancel"}')
+    echo "$r" | grep -q "Cannot cancel" && { PASS=$((PASS+1)); echo "  PASS in-transit cancel blocked"; } || { FAIL=$((FAIL+1)); echo "  FAIL in-transit cancel allowed: $r"; }
+    req PATCH "transfers/$TRD" '{"action":"complete"}' >/dev/null
+    expect "transfer complete" StockTransfer "$TRD" status COMPLETED
   fi
 fi
 
@@ -358,12 +355,12 @@ s=$(P "SELECT status FROM \"Tenancy\" WHERE id='$TEN2'")
 echo "════════ 28c. Stale-count reconcile guard ════════"
 SC=$(curl -s -b /tmp/nirman-cookies.txt -H Content-Type:application/json -X POST "$BASE/api/stock-counts" -d "{\"locationId\":\"$LOC_SITE\",\"lines\":[{\"materialId\":\"$MAT\",\"countedQty\":1}]}" | grep -oE '"id":"[^"]+"' | head -1 | cut -d'"' -f4)
 curl -s -b /tmp/nirman-cookies.txt -H Content-Type:application/json -X PATCH "$BASE/api/stock-counts/$SC" -d '{"action":"confirm"}' >/dev/null
-P "INSERT INTO \"StockMovement\" (id,\"materialId\",\"movementType\",\"toLocationId\",qty,\"unitCost\",\"balanceAfter\",\"balanceValueAfter\",\"timestamp\") VALUES ('vfymv$RANDOM','$MAT','ADJUSTMENT_IN','$LOC_SITE',1,10,1,10,now())"
+req POST "materials/$MAT/adjust-stock" "{\"locationId\":\"$LOC_SITE\",\"direction\":\"IN\",\"qty\":1,\"reason\":\"wf verify stale-count movement\"}" >/dev/null
+req POST "materials/$MAT/adjust-stock" "{\"locationId\":\"$LOC_SITE\",\"direction\":\"OUT\",\"qty\":1,\"reason\":\"wf verify stale-count movement\"}" >/dev/null
 r=$(req PATCH "stock-counts/$SC" '{"action":"reconcile"}')
 echo "$r" | grep -qi "stale" && { PASS=$((PASS+1)); echo "  PASS stale-count guard"; } || { FAIL=$((FAIL+1)); echo "  FAIL stale reconcile: $r"; }
 
 echo "════════ 28d. Sale-return proportional GL ════════"
-P "INSERT INTO \"StockLocationItem\" (id,\"locationId\",\"materialId\",qty,\"movingAvgCost\",\"updatedAt\") VALUES ('vfygr$RANDOM','$LOC_SITE','$MAT',50,10,now()) ON CONFLICT (\"locationId\",\"materialId\") DO UPDATE SET qty=\"StockLocationItem\".qty+50"
 MS=$(curl -s -b /tmp/nirman-cookies.txt -H Content-Type:application/json -X POST "$BASE/api/material-sales" -d "{\"customerId\":\"$CUST\",\"notes\":\"wf verify\",\"lines\":[{\"materialId\":\"$MAT\",\"locationId\":\"$LOC_SITE\",\"qty\":10,\"unitPrice\":100,\"gstRate\":18}]}" | grep -oE '"id":"[^"]+"' | head -1 | cut -d'"' -f4)
 MSL=$(P "SELECT id FROM \"MaterialSaleLine\" WHERE \"materialSaleId\"='$MS' LIMIT 1")
 RT=$(curl -s -b /tmp/nirman-cookies.txt -H Content-Type:application/json -X POST "$BASE/api/material-sales/$MS/returns" -d "{\"lines\":[{\"materialSaleLineId\":\"$MSL\",\"qty\":3}]}" | grep -oE '"id":"[^"]+"' | head -1 | cut -d'"' -f4)

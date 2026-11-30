@@ -199,7 +199,7 @@ const MONTHS = ["", "January", "February", "March", "April", "May", "June", "Jul
 
 const WAGE_LABELS: Record<string, string> = { DAILY: "Daily Wage", MONTHLY: "Monthly Salary", FIXED: "Fixed Contract" };
 
-const HIERARCHY_LABELS = ["Management", "Manager", "Engineer", "Supervisor", "Skilled", "Labor"];
+const HIERARCHY_LABELS = ["Management", "Manager", "Engineer", "Supervisor", "Skilled", "Labor", "Helper", "Trainee", "Contract", "Daily Wage"];
 
 const ATTENDANCE_STATUS_CONFIG: Record<string, { label: string; variant: "success" | "warning" | "danger" | "info" | "brand" | "muted" }> = {
   PRESENT: { label: "Present", variant: "success" },

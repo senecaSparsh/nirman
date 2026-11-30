@@ -47,7 +47,7 @@ async function BuiltUnitsContent() {
     return r.rows;
   };
   const unitWhere = {...await scopeWhere("BuiltUnit"),  deletedAt: null, project: { companyId: company.id } };
-  const [builtUnits, projects, phases, customers, portalListings, portalBuiltUnits, portalProj, unitStatusAgg, soldUnitCount] = await Promise.all([
+  const [builtUnits, projects, phases, customers, portalListings, portalBuiltUnits, portalProj, unitStatusAgg, soldUnitCount, availableUnitCount] = await Promise.all([
     prisma.builtUnit.findMany({
       take: LIST_CAP + 1,
       where: unitWhere,
@@ -118,6 +118,7 @@ async function BuiltUnitsContent() {
           where: {...await scopeWhere("BuiltUnit"), 
             deletedAt: null,
             status: { in: ["AVAILABLE", "UNDER_CONSTRUCTION"] },
+            saleId: null,
             project: { companyId: company.id, deletedAt: null },
           },
           select: {
@@ -157,6 +158,9 @@ async function BuiltUnitsContent() {
       _sum: { currentValuation: true },
     }),
     prisma.builtUnit.count({ where: { ...unitWhere, assetSales: { some: { status: "ACTIVE" } } } }),
+    // Sellable = AVAILABLE and not locked to an in-flight sale — the groupBy
+    // above can't express that per-status, so it gets its own count.
+    prisma.builtUnit.count({ where: { ...unitWhere, status: "AVAILABLE", saleId: null } }),
   ]);
 
   const unitRows: BuiltUnitRow[] = builtUnits.map((u) => {
@@ -334,7 +338,7 @@ async function BuiltUnitsContent() {
   // Stats come from complete aggregates — unitRows is capped at LIST_CAP.
   const soldCount = soldUnitCount;
   const totalUnits = unitStatusAgg.reduce((s, g) => s + g._count, 0);
-  const availableCount = unitStatusAgg.find((g) => g.status === "AVAILABLE")?._count ?? 0;
+  const availableCount = availableUnitCount;
   const totalValuation = unitStatusAgg.reduce((s, g) => s + toNum(g._sum.currentValuation), 0);
 
   return (

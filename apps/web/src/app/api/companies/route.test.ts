@@ -71,6 +71,37 @@ describe("GET /api/companies", () => {
   });
 });
 
+describe("POST /api/companies tax identity", () => {
+  beforeEach(() => {
+    setSessionUser(OWNER);
+    mockPrisma().company!.findFirst.mockImplementation(async (args?: { where?: Record<string, unknown> }) =>
+      args?.where?.userMemberships ? { id: "company-1", name: "Test Co", currency: "INR", parentCompanyId: null, deletedAt: null } : null,
+    );
+    mockPrisma().company!.create.mockClear();
+    mockPrisma().company!.create.mockResolvedValue({ id: "co-new", name: "New Co" });
+  });
+
+  it("stores a lowercase GSTIN and PAN in uppercase", async () => {
+    const res = await POST(
+      makeRequest("/api/companies", { method: "POST", body: { name: "New Co", gstin: "27aaacj5678k1z2", pan: "aaaaa1234a" } }),
+      {},
+    );
+    expect(res.status).toBe(201);
+    expect(mockPrisma().company!.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ gstin: "27AAACJ5678K1Z2", pan: "AAAAA1234A" }) }),
+    );
+  });
+
+  it("rejects a GSTIN with a wrong check digit and creates nothing", async () => {
+    const res = await POST(
+      makeRequest("/api/companies", { method: "POST", body: { name: "New Co", gstin: "27AAACJ5678K1Z3" } }),
+      {},
+    );
+    expect(res.status).toBe(400);
+    expect(mockPrisma().company!.create).not.toHaveBeenCalled();
+  });
+});
+
 describe("POST /api/companies", () => {
   beforeEach(() => {
     setSessionUser(OWNER);

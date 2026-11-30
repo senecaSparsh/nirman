@@ -8,6 +8,7 @@ import { formatCurrency } from "@/lib/utils";
 import { MobileChequeFields, EMPTY_MOBILE_CHEQUE, type MobileChequeState } from "../sales/MobileChequeFields";
 import { EnumSelect } from "@/components/mobile/v2/form-primitives";
 import { MobileDialog } from "@/components/mobile/v2/dialog";
+import { useTodayDateState } from "@/lib/use-today-date";
 
 const PAYMENT_MODES = ["CASH", "BANK", "UPI", "CHEQUE"];
 
@@ -38,6 +39,7 @@ export function MobileMaterialSalePaymentDialog({
   const router = useRouter();
   const [payAmount, setPayAmount] = useState("");
   const [payMode, setPayMode] = useState("CASH");
+  const [payDate, setPayDate] = useTodayDateState();
   const [payRef, setPayRef] = useState("");
   const [payTds, setPayTds] = useState("");
   const [payTdsSection, setPayTdsSection] = useState("194Q");
@@ -72,6 +74,7 @@ export function MobileMaterialSalePaymentDialog({
         body: JSON.stringify({
           amount,
           paymentMode: payMode,
+          paymentDate: payDate || undefined,
           referenceNo: payRef || undefined,
           ...(Number(payTds) > 0 ? { tdsAmount: Number(payTds), tdsSection: payTdsSection || undefined } : {}),
           ...(payMode === "CHEQUE" ? {
@@ -157,6 +160,19 @@ export function MobileMaterialSalePaymentDialog({
                 options={PAYMENT_MODES.map((m) => ({ value: m, label: m }))}
               />
             </div>
+          </div>
+          <div>
+            <label className="block text-m-caption font-bold mb-0" style={{ color: "var(--color-ink-700)" }}>
+              Payment date
+            </label>
+            <input aria-label="Payment date"
+              type="date"
+              value={payDate}
+              max={new Date().toISOString().slice(0, 10)}
+              onChange={(e) => setPayDate(e.target.value)}
+              className={inputClass}
+              style={{ borderColor: "var(--color-line)", backgroundColor: "transparent" }}
+            />
           </div>
           <div>
             <label className="block text-m-caption font-bold mb-0" style={{ color: "var(--color-ink-700)" }}>

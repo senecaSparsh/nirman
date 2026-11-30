@@ -9,6 +9,9 @@ vi.mock("@nirman/services", async () => {
   return {
     ...actual,
     submitDPR: vi.fn().mockResolvedValue({ id: "dpr-1" }),
+    subAdminApproveDpr: vi.fn().mockResolvedValue(undefined),
+    adminApproveDpr: vi.fn().mockResolvedValue(undefined),
+    generateMaterialIssueFromDPR: vi.fn().mockResolvedValue(null),
     withSerializableTransaction: vi.fn(async (fn: (tx: any) => Promise<any>) => fn(mockPrisma())),
     logAction: vi.fn().mockResolvedValue(undefined),
   };
@@ -16,6 +19,7 @@ vi.mock("@nirman/services", async () => {
 vi.spyOn(console, "error").mockImplementation(() => {});
 
 import { GET, POST } from "./route";
+import { adminApproveDpr } from "@nirman/services";
 
 const OWNER = { role: "OWNER" as const };
 const SALES_MANAGER = { role: "SALES_MANAGER" as const };
@@ -118,5 +122,19 @@ describe("POST /api/dprs", () => {
       {},
     );
     expect(res.status).toBe(401);
+  });
+
+  it("keeps the DPR submitted and reports why final approval was refused when its stock issue cannot post", async () => {
+    vi.mocked(adminApproveDpr).mockRejectedValueOnce(new Error("This DPR consumes materials, but its project has no site store."));
+    const res = await POST(
+      makeRequest("/api/dprs", {
+        method: "POST",
+        body: { projectId: "proj-1", date: "2024-06-15", workSummary: "Foundation work", materialLines: [{ materialId: "mat-1", qty: 2, unitCost: 10 }] },
+      }),
+      {},
+    );
+    expect(res.status).toBe(201);
+    const body = await getJson<{ ok: boolean; autoApproveError: string | null }>(res);
+    expect(body.autoApproveError).toContain("no site store");
   });
 });

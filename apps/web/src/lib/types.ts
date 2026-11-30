@@ -705,6 +705,7 @@ export type CustomerRow = {
   phone: string | null;
   email: string | null;
   gstin: string | null;
+  pan: string | null;
   address: string | null;
   activeSales: number;
 };
@@ -889,6 +890,8 @@ export type AssetSaleRow = {
   paymentMode: string | null;
   notes: string | null;
   totalPaid: number;
+  /** Accepted principal, including pending cheques and legacy deposit totals. */
+  totalRecorded?: number;
   balanceDue: number;
   paymentCount: number;
   // Document uploads

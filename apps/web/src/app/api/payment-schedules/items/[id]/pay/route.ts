@@ -12,6 +12,9 @@ const schema = z.object({
   // at MCLR+2% — the service clamps and posts it to 4450 Interest Income).
   interestAmount: z.coerce.number().min(0).optional(),
   paymentMode: z.string().optional(),
+  // When the money actually moved — a collection keyed next morning keeps
+  // its real date (paidAt + the GL entry follow it).
+  paymentDate: z.string().optional(),
   chequeNo: z.string().optional(),
   chequeDate: z.string().optional(),
   chequeBank: z.string().optional(),
@@ -33,6 +36,8 @@ export const POST = apiHandler(async (req: NextRequest, { params }: { params: Pr
       chequeNo: parsed.data.chequeNo,
       chequeDate: parsed.data.chequeDate,
       chequeBank: parsed.data.chequeBank,
+    }, {
+      paymentDate: parsed.data.paymentDate ? new Date(parsed.data.paymentDate) : undefined,
     });
     // Buyer confirmation — the installment path bypassed the sale-payment
     // route's WhatsApp receipt, so a UPI payer got silence. Notify post-commit.

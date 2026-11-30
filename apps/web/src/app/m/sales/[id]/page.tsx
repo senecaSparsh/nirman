@@ -6,6 +6,8 @@ import { MobileDetailPage } from "@/components/mobile/v2/detail-page";
 import { MobilePipelineStepper, type MobilePipelineStep } from "@/components/mobile/v2/primitives";
 import { MobileSaleDetailClient } from "./MobileSaleDetailClient";
 import { PageContextProvider } from "@/components/mobile/v2/page-context";
+import { NextActionCardView } from "@/components/mobile/v2/guidance";
+import { resolveNextAction } from "@/lib/flow-map";
 
 export default function MobileSaleDetailPage({
   params}: {
@@ -13,7 +15,7 @@ export default function MobileSaleDetailPage({
 }) {
   return (
     <MobileDetailPage params={params} perm={PERM.SALES_VIEW} what="sales" permission="sales.view" skeletonSections={6} scopeAware>
-      {async ({ id, company, perms }) => {
+      {async ({ id, company, role, perms }) => {
         const sale = await prisma.assetSale.findFirst({
           where: {...await scopeWhere("AssetSale"),  id, companyId: company.id },
           include: {
@@ -160,6 +162,19 @@ export default function MobileSaleDetailPage({
             <div className="mb-3 rounded-[0.5rem] border px-3 py-2" style={{ borderColor: "var(--color-line)", backgroundColor: "var(--color-paper)" }}>
               <MobilePipelineStepper steps={salePipelineSteps} />
             </div>
+            {(() => {
+              const nextAction = resolveNextAction("assetSale", saleCancelled ? "CANCELLED" : sale.saleStage, role, perms);
+              return nextAction ? (
+                <NextActionCardView
+                  label={nextAction.label}
+                  actionVerb={nextAction.verb}
+                  reason={nextAction.reason}
+                  tone={nextAction.tone ?? "signal"}
+                  hash={nextAction.action.type === "anchor" ? nextAction.action.hash : undefined}
+                  href={nextAction.action.type === "navigate" ? nextAction.action.href.replace("{id}", sale.id) : undefined}
+                />
+              ) : null;
+            })()}
             <MobileSaleDetailClient
               saleId={sale.id}
             saleNumber={sale.saleNumber}

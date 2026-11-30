@@ -11,8 +11,8 @@ import { CHART_OF_ACCOUNTS, ACCT, buildEquipmentSaleLines } from "./gl-posting";
  * DB and is exercised by the integration flows (receiveGoods, sellAsset, etc.).
  */
 describe("General Ledger — chart of accounts", () => {
-  it("has 45 system accounts", () => {
-    expect(CHART_OF_ACCOUNTS).toHaveLength(47);
+  it("has 48 system accounts", () => {
+    expect(CHART_OF_ACCOUNTS).toHaveLength(48);
   });
 
   it("has unique account codes", () => {

@@ -43,6 +43,7 @@ interface CustomerData {
   phone: string | null;
   email: string | null;
   gstin: string | null;
+  pan: string | null;
   address: string | null;
   createdAt: string;
   version: number;
@@ -126,6 +127,7 @@ export function MobileCustomerDetailClient({
     { label: "Phone", value: data.phone ?? notAdded },
     { label: "Email", value: data.email ?? notAdded },
     { label: "GSTIN", value: data.gstin ?? notAdded, mono: true },
+    { label: "PAN", value: data.pan ?? notAdded, mono: true },
     { label: "Address", value: data.address ?? notAdded },
   ];
 

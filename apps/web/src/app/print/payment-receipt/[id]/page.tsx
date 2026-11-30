@@ -9,7 +9,7 @@ import { amountInWords } from "@nirman/services";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { notFound } from "next/navigation";
 
-type AssetPaymentSummary = { id: string; paymentDate: Date; mode: string; reference: string | null; amount: unknown; interestAmount?: unknown };
+type AssetPaymentSummary = { id: string; paymentDate: Date; mode: string; reference: string | null; amount: unknown; interestAmount?: unknown; status?: string; chequeStatus?: string | null };
 
 /**
  * Print-friendly Payment Receipt — for individual payments received against an
@@ -93,11 +93,13 @@ export default async function PaymentReceiptPage({
   const gstRate = toNum(sale.gstRate);
   const gstAmount = toNum(sale.gstAmount);
   const total = salePrice + gstAmount;
+  const tdsWithheld = toNum(sale.tdsAmount);
+  const netPayable = total - tdsWithheld;
   // Principal only — the interest leg is income over the price, not payment
   // toward it.
-  const totalPaid = (sale.payments ?? []).reduce((s, p: AssetPaymentSummary) => s + toNum(p.amount) - toNum(p.interestAmount), 0);
-  const balanceDue = total - totalPaid;
-  const pctPaid = total > 0 ? Math.min(100, (totalPaid / total) * 100) : 0;
+  const totalPaid = (sale.payments ?? []).reduce((s, p: AssetPaymentSummary) => p.status === "VOID" || p.chequeStatus === "BOUNCED" ? s : s + toNum(p.amount) - toNum(p.interestAmount), 0);
+  const balanceDue = netPayable - totalPaid;
+  const pctPaid = netPayable > 0 ? Math.min(100, (totalPaid / netPayable) * 100) : 0;
 
   // Stable, human-readable receipt number derived from payment date + id tail.
   const d = new Date(payment.paymentDate);
@@ -219,6 +221,12 @@ export default async function PaymentReceiptPage({
               <td className="py-0.5 font-semibold">Total Payable (incl. GST)</td>
               <td className="py-0.5 text-right font-semibold tnum">{formatCurrency(total)}</td>
             </tr>
+            {tdsWithheld > 0 && (
+              <tr>
+                <td className="py-0.5 text-gray-600">Less: TDS u/s 194-IA deducted by buyer (credit in Form 26AS)</td>
+                <td className="py-0.5 text-right tnum">-{formatCurrency(tdsWithheld)}</td>
+              </tr>
+            )}
             <tr>
               <td className="py-0.5 text-gray-600">Total Received Till Date</td>
               <td className="py-0.5 text-right tnum">{formatCurrency(totalPaid)}</td>

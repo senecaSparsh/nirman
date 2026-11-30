@@ -134,6 +134,63 @@ describe("PATCH /api/companies/[id]", () => {
   });
 });
 
+describe("PATCH /api/companies/[id] tax identity", () => {
+  beforeEach(() => {
+    setSessionUser(OWNER);
+    mockPrisma().company!.findFirst.mockResolvedValue({ id: "co-1" });
+    mockPrisma().company!.update.mockClear();
+    mockPrisma().company!.findUnique.mockResolvedValue(null);
+    mockPrisma().company!.update.mockResolvedValue({ id: "co-1", name: "Test Co", code: null });
+  });
+
+  it("lets an unchanged GSTIN already on file be re-saved, even if it fails the checksum", async () => {
+    mockPrisma().company!.findUnique.mockResolvedValue({ gstin: "27AAACJ5678K1Z3" });
+    const res = await PATCH(
+      makeRequest("/api/companies/co-1", { method: "PATCH", body: { name: "Test Co", gstin: "27AAACJ5678K1Z3" } }),
+      makeCtx("co-1"),
+    );
+    expect(res.status).toBe(200);
+  });
+
+  it("rejects a GSTIN whose check digit is wrong and writes nothing", async () => {
+    const res = await PATCH(
+      makeRequest("/api/companies/co-1", { method: "PATCH", body: { gstin: "27AAACJ5678K1Z3" } }),
+      makeCtx("co-1"),
+    );
+    expect(res.status).toBe(400);
+    expect((await getJson<{ error: string }>(res)).error).toContain("GSTIN");
+    expect(mockPrisma().company!.update).not.toHaveBeenCalled();
+  });
+
+  it("rejects a PAN that is not five letters, four digits, one letter", async () => {
+    const res = await PATCH(
+      makeRequest("/api/companies/co-1", { method: "PATCH", body: { pan: "ABCDE12345" } }),
+      makeCtx("co-1"),
+    );
+    expect(res.status).toBe(400);
+    expect((await getJson<{ error: string }>(res)).error).toContain("PAN");
+    expect(mockPrisma().company!.update).not.toHaveBeenCalled();
+  });
+
+  it("uppercases a lowercase GSTIN before checking and storing it", async () => {
+    await PATCH(
+      makeRequest("/api/companies/co-1", { method: "PATCH", body: { gstin: "27aaacj5678k1z2" } }),
+      makeCtx("co-1"),
+    );
+    expect(mockPrisma().company!.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ gstin: "27AAACJ5678K1Z2" }) }),
+    );
+  });
+
+  it("accepts a GSTIN with a valid check digit", async () => {
+    const res = await PATCH(
+      makeRequest("/api/companies/co-1", { method: "PATCH", body: { gstin: "27AAACJ5678K1Z2" } }),
+      makeCtx("co-1"),
+    );
+    expect(res.status).toBe(200);
+  });
+});
+
 describe("DELETE /api/companies/[id]", () => {
   beforeEach(() => {
     setSessionUser(OWNER);

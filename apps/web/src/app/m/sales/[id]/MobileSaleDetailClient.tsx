@@ -1135,9 +1135,9 @@ export function MobileSaleDetailClient({
         </div>
       )}
 
-      {/* ── Payment schedule ── */}
+      {/* ── Payment schedule — `id="schedule"` is the NextActionCard target ── */}
       {paymentSchedule && paymentSchedule.items.length > 0 && (
-        <div className="mb-2">
+        <div id="schedule" className="mb-2">
           <div className="flex items-center justify-between mb-1 px-0.5">
             <p className="text-m-caption font-bold uppercase tracking-wide" style={{ color: "var(--color-steel)" }}>
               Payment Schedule ({paymentSchedule.items.length})
@@ -1334,8 +1334,8 @@ export function MobileSaleDetailClient({
         </>
       ) : null}
 
-      {/* ── Documents section (ATS / BBA / Registry) ── */}
-      <div className="mb-3">
+      {/* ── Documents section (ATS / BBA / Registry) — `id="documents"` is the NextActionCard target ── */}
+      <div id="documents" className="mb-3">
         <p className="text-m-caption font-bold uppercase tracking-wide mb-1.5 px-0.5" style={{ color: "var(--color-steel)" }}>
           Documents
         </p>
@@ -1468,6 +1468,8 @@ export function MobileSaleDetailClient({
         {docUploading && <p className="text-m-caption mt-1" style={{ color: "var(--color-ink-500)" }}>Uploading…</p>}
       </div>
 
+      {/* `id="actions"` is the NextActionCard target — wraps the pinned ActionBar */}
+      <div id="actions">
       <ActionBar>
         {/* ── Record Deposit action ── */}
         {canManage && !isCancelled && !isCompleted ? (
@@ -1517,6 +1519,7 @@ export function MobileSaleDetailClient({
           </button>
         ) : null}
       </ActionBar>
+      </div>
 
       {/* ── Cancel confirmation modal ── */}
       {showCancel ? (

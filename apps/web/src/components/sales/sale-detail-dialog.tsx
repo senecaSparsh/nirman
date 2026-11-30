@@ -262,11 +262,16 @@ export function SaleDetailDialog({
     finalSaleDate: d?.finalSaleDate ?? sale.finalSaleDate,
     paymentStatus: d?.paymentStatus ?? sale.paymentStatus,
     totalPaid: d?.totalPaid ?? sale.totalPaid,
+    totalRecorded: d?.totalRecorded ?? sale.totalRecorded,
     balanceDue: d?.balanceDue ?? sale.balanceDue,
+    salePrice: d?.salePrice ?? sale.salePrice,
+    gstAmount: d?.gstAmount ?? sale.gstAmount,
+    tdsAmount: d?.tdsAmount ?? sale.tdsAmount,
     paymentCount: d?.paymentCount ?? sale.paymentCount,
     saleDeedNo: d?.saleDeedNo ?? sale.saleDeedNo,
     atsNo: d?.atsNo ?? sale.atsNo,
     atsDate: d?.atsDate ?? sale.atsDate,
+    bbaNo: d?.bbaNo ?? sale.bbaNo,
     bbaDate: d?.bbaDate ?? sale.bbaDate,
     bbaDocumentUrl: d?.bbaDocumentUrl ?? sale.bbaDocumentUrl,
     atsDocumentUrl: d?.atsDocumentUrl ?? sale.atsDocumentUrl,
@@ -1154,7 +1159,7 @@ export function SaleDetailDialog({
       </Dialog>
 
       <PaymentDialog open={payOpen} onOpenChange={setPayOpen} sale={sale} onSuccess={refreshDetail} />
-      <DepositDialog open={depositOpen} onOpenChange={setDepositOpen} sale={sale} onSuccess={refreshDetail} />
+      <DepositDialog open={depositOpen} onOpenChange={setDepositOpen} sale={cur} onSuccess={refreshDetail} />
       <CompleteSaleDialog open={completeOpen} onOpenChange={setCompleteOpen} sale={sale} onSuccess={refreshDetail} />
       <EditScheduleDialog open={scheduleEditOpen} onOpenChange={setScheduleEditOpen} sale={sale} onSuccess={refreshDetail} />
       <EditSaleDialog open={saleEditOpen} onOpenChange={setSaleEditOpen} sale={sale} onSuccess={refreshDetail} />

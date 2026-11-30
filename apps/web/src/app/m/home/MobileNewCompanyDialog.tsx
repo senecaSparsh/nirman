@@ -10,6 +10,7 @@ import { MobileDialog } from "@/components/mobile/v2/dialog";
 import { MobileSelectWithCreate } from "@/components/mobile/MobileSelectWithCreate";
 import { SectionCard, UnderlineInput, EnumSelect } from "@/components/mobile/v2/form-primitives";
 import { AddressSearchField } from "@/components/address-search-field";
+import { isValidGstin } from "@/lib/validate";
 
 interface FormState {
   name: string;
@@ -84,12 +85,11 @@ export function MobileNewCompanyForm({
       toast.error("Company name is required");
       return;
     }
-    const gstinRegex = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}[Z]{1}[0-9A-Z]{1}$/;
     const panRegex = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/;
     const gstinVal = form.gstin.trim().toUpperCase();
     const panVal = form.pan.trim().toUpperCase();
-    if (gstinVal && !gstinRegex.test(gstinVal)) {
-      toast.error("Invalid GSTIN format (e.g., 22AAAAA0000A1Z5)");
+    if (gstinVal && !isValidGstin(gstinVal)) {
+      toast.error("Invalid GSTIN — check the 15 characters including the last check digit");
       return;
     }
     if (panVal && !panRegex.test(panVal)) {

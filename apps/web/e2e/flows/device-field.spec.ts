@@ -51,12 +51,31 @@ async function expectMobileNav(page: Page, label: string) {
 test.describe("Real-device field simulation", () => {
   test.setTimeout(180_000);
 
+  // Mobile routes cold-compile for 60-90s each on first Turbopack hit —
+  // warm them all in parallel before the tests so per-test budgets hold.
+  // (The mobile smoke spec does the same; without it the first tests eat
+  // one compile each and time out at 180s.)
+  test.beforeAll(async ({ browser }) => {
+    test.setTimeout(260_000);
+    const ctx = await deviceCtx(browser, IPHONE_UA);
+    const routes = [
+      "/", "/hr", "/portal",
+      "/m/home", "/m/attendance", "/m/site/attendance", "/m/site/dpr",
+      "/m/inventory", "/m/site/receive", "/m/stock-out?mode=issue", "/m/queue",
+    ];
+    await Promise.race([
+      Promise.allSettled(routes.map((r) => ctx.request.get(r, { timeout: 150_000 }))),
+      new Promise((r) => setTimeout(r, 220_000)),
+    ]);
+    await ctx.close();
+  });
+
   test("iPhone: / → middleware routes to /m/home, renders mobile shell", async ({ browser }) => {
     const ctx = await deviceCtx(browser, IPHONE_UA);
     const page = await ctx.newPage();
     // Mobile UA landing on / should route to the mobile surface.
     const resp = await page.goto("/", { waitUntil: "domcontentloaded" });
-    await page.waitForLoadState("networkidle").catch(() => {});
+    await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});
     // After middleware + client routing we should be on an /m/* path.
     expect(page.url(), "mobile UA should land on /m/*").toMatch(/\/m\//);
     expect(resp?.status()).toBeLessThan(400);
@@ -68,7 +87,7 @@ test.describe("Real-device field simulation", () => {
   test("Pixel: /m/home dashboard renders + key cards are tappable", async ({ browser }) => {
     const ctx = await deviceCtx(browser, PIXEL_UA, "SUPERVISOR");
     const page = await ctx.newPage();
-    await page.goto("/m/home", { waitUntil: "networkidle" }).catch(() => {});
+    await page.goto("/m/home", { waitUntil: "domcontentloaded" }).catch(() => {});
     await page.waitForTimeout(1200);
     const body = await page.locator("body").innerText();
     expect(body.length).toBeGreaterThan(0);
@@ -82,7 +101,7 @@ test.describe("Real-device field simulation", () => {
   test("field flow: open attendance page on phone", async ({ browser }) => {
     const ctx = await deviceCtx(browser, IPHONE_UA, "SUPERVISOR");
     const page = await ctx.newPage();
-    await page.goto("/m/attendance", { waitUntil: "networkidle" }).catch(() => {});
+    await page.goto("/m/attendance", { waitUntil: "domcontentloaded" }).catch(() => {});
     await page.waitForTimeout(1000);
     const text = await page.locator("body").innerText();
     // Attendance surface must render real content (not blank/crash).
@@ -94,7 +113,7 @@ test.describe("Real-device field simulation", () => {
   test("field flow: open DPR page on phone", async ({ browser }) => {
     const ctx = await deviceCtx(browser, IPHONE_UA, "PROJECT_MANAGER");
     const page = await ctx.newPage();
-    await page.goto("/m/site/dpr", { waitUntil: "networkidle" }).catch(() => {});
+    await page.goto("/m/site/dpr", { waitUntil: "domcontentloaded" }).catch(() => {});
     await page.waitForTimeout(1200);
     const text = await page.locator("body").innerText();
     expect(text.length).toBeGreaterThan(0);
@@ -105,7 +124,7 @@ test.describe("Real-device field simulation", () => {
   test("field flow: open stock/inventory hub on phone", async ({ browser }) => {
     const ctx = await deviceCtx(browser, IPHONE_UA, "SUPERVISOR");
     const page = await ctx.newPage();
-    await page.goto("/m/inventory", { waitUntil: "networkidle" }).catch(() => {});
+    await page.goto("/m/inventory", { waitUntil: "domcontentloaded" }).catch(() => {});
     await page.waitForTimeout(1000);
     const text = await page.locator("body").innerText();
     expect(text.length).toBeGreaterThan(0);
@@ -116,7 +135,7 @@ test.describe("Real-device field simulation", () => {
   test("attendance flow: select project → Mark all present → save state correct", async ({ browser }) => {
     const ctx = await deviceCtx(browser, IPHONE_UA, "SUPERVISOR");
     const page = await ctx.newPage();
-    await page.goto("/m/site/attendance", { waitUntil: "networkidle" }).catch(() => {});
+    await page.goto("/m/site/attendance", { waitUntil: "domcontentloaded" }).catch(() => {});
     await page.waitForTimeout(1500);
     // Dismiss any onboarding/tour dialog that overlays the form.
     const tourDismiss = page.getByRole("button", { name: /Not now|Skip|Close|Got it/i }).first();
@@ -138,10 +157,15 @@ test.describe("Real-device field simulation", () => {
     // If it's unlocked, actually tap Save and confirm a success/error toast appears.
     if (/Save Attendance/i.test(label) && !(await saveBtn.isDisabled())) {
       await saveBtn.tap().catch(() => saveBtn.click());
-      await page.waitForTimeout(2500);
-      const toast = page.locator("[data-sonner-toast], [role='status'], .toast, [class*='toast']").last();
-      const toastText = await toast.innerText().catch(() => "");
-      expect(toastText.length, "a save should surface a toast result").toBeGreaterThan(0);
+      // The save POST can take several seconds (dev cold-compile) — poll the
+      // toast region for content instead of a fixed sleep.
+      const region = page.getByRole("region", { name: /Notifications/i });
+      await expect
+        .poll(
+          async () => (await region.innerText().catch(() => "")).trim().length,
+          { timeout: 45_000, message: "a save should surface a toast result" },
+        )
+        .toBeGreaterThan(0);
     }
     await ctx.close();
   });
@@ -149,22 +173,29 @@ test.describe("Real-device field simulation", () => {
   test("offline: issue form switches to 'Queue Issue (Offline)' + queues locally", async ({ browser }) => {
     const ctx = await deviceCtx(browser, IPHONE_UA, "SUPERVISOR");
     const page = await ctx.newPage();
-    await page.goto("/m/stock-out?mode=issue", { waitUntil: "networkidle" }).catch(() => {});
+    await page.goto("/m/stock-out?mode=issue", { waitUntil: "domcontentloaded" }).catch(() => {});
     await page.waitForTimeout(1500);
-    // Online state — the submit is a real send.
+    // Online state — the submit is a real send. Wait for it to render so the
+    // page's online/offline listeners are attached before we cut the network.
     const onlineBtn = page.getByRole("button", { name: /Generate Issue Challan|Issue/i });
+    await expect(onlineBtn.first()).toBeVisible({ timeout: 30_000 });
     // Go offline — the app should detect it and offer to queue the op.
     await ctx.setOffline(true);
-    await page.waitForTimeout(1200); // let the online/offline listener fire
-    const offlineBtn = page.getByRole("button", { name: /Queue Issue \(Offline\)|Queue.*Offline/i });
-    const offlineVisible = await offlineBtn.isVisible().catch(() => false);
     // The offline affordance must appear — either the button re-labels or an
     // offline banner/toast shows. Both mean the app detected disconnectivity.
-    const offlineBanner = await page.getByText(/offline|no connection|you.re offline/i).isVisible().catch(() => false);
-    expect(
-      offlineVisible || offlineBanner,
-      "going offline should switch the submit to a queue affordance or show an offline indicator",
-    ).toBe(true);
+    const offlineBtn = page.getByRole("button", { name: /Queue Issue \(Offline\)|Queue.*Offline/i });
+    const offlineBanner = page.getByText(/offline|no connection|you.re offline/i);
+    await expect
+      .poll(
+        async () =>
+          (await offlineBtn.isVisible().catch(() => false)) ||
+          (await offlineBanner.first().isVisible().catch(() => false)),
+        {
+          timeout: 15_000,
+          message: "going offline should switch the submit to a queue affordance or show an offline indicator",
+        },
+      )
+      .toBe(true);
     await ctx.setOffline(false);
     await ctx.close();
   });
@@ -172,7 +203,7 @@ test.describe("Real-device field simulation", () => {
   test("receive-goods: pick a PO → receive form appears on phone", async ({ browser }) => {
     const ctx = await deviceCtx(browser, IPHONE_UA, "SUPERVISOR");
     const page = await ctx.newPage();
-    await page.goto("/m/site/receive", { waitUntil: "networkidle" }).catch(() => {});
+    await page.goto("/m/site/receive", { waitUntil: "domcontentloaded" }).catch(() => {});
     await page.waitForTimeout(1500);
     const body = await page.locator("body").innerText();
     expect(body.length).toBeGreaterThan(0);
@@ -197,7 +228,7 @@ test.describe("Real-device field simulation", () => {
   test("offline queue page renders — field user sees pending ops", async ({ browser }) => {
     const ctx = await deviceCtx(browser, IPHONE_UA);
     const page = await ctx.newPage();
-    await page.goto("/m/queue", { waitUntil: "networkidle" }).catch(() => {});
+    await page.goto("/m/queue", { waitUntil: "domcontentloaded" }).catch(() => {});
     await page.waitForTimeout(1200);
     const body = await page.locator("body").innerText();
     expect(body.length).toBeGreaterThan(0);
@@ -213,7 +244,7 @@ test.describe("Real-device field simulation", () => {
     });
     const dpage = await desktopCtx.newPage();
     await dpage.goto("/", { waitUntil: "domcontentloaded" });
-    await dpage.waitForLoadState("networkidle").catch(() => {});
+    await dpage.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});
     expect(dpage.url(), "desktop UA must stay on desktop surface").not.toMatch(/\/m\//);
     await desktopCtx.close();
 
@@ -221,7 +252,7 @@ test.describe("Real-device field simulation", () => {
     const mctx = await deviceCtx(browser, IPHONE_UA);
     const mpage = await mctx.newPage();
     const resp = await mpage.goto("/hr", { waitUntil: "domcontentloaded" }).catch(() => null);
-    await mpage.waitForLoadState("networkidle").catch(() => {});
+    await mpage.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});
     // Either redirected to /m/* OR the desktop route renders (acceptable for
     // non-mapped routes) — the check is it doesn't 404.
     expect(resp ? (resp.status() < 500) : true, "a desktop route on mobile should not 500").toBe(true);
@@ -231,7 +262,7 @@ test.describe("Real-device field simulation", () => {
   test("DPR flow: open today's site-report form on phone", async ({ browser }) => {
     const ctx = await deviceCtx(browser, IPHONE_UA, "PROJECT_MANAGER");
     const page = await ctx.newPage();
-    await page.goto("/m/site/dpr", { waitUntil: "networkidle" }).catch(() => {});
+    await page.goto("/m/site/dpr", { waitUntil: "domcontentloaded" }).catch(() => {});
     await page.waitForTimeout(1500);
     // Dismiss any tour/overlay.
     const tour = page.getByRole("button", { name: /Not now|Skip|Close|Got it/i }).first();
@@ -255,7 +286,7 @@ test.describe("Real-device field simulation", () => {
       hasTouch: true,
     });
     const page = await ctx.newPage();
-    await page.goto("/portal", { waitUntil: "networkidle" }).catch(() => {});
+    await page.goto("/portal", { waitUntil: "domcontentloaded" }).catch(() => {});
     await page.waitForTimeout(1200);
     const body = await page.locator("body").innerText();
     expect(body.length).toBeGreaterThan(0);
@@ -290,7 +321,7 @@ test.describe("Real-device field simulation", () => {
   test("touch targets: briefing list rows are full-height tappable", async ({ browser }) => {
     const ctx = await deviceCtx(browser, IPHONE_UA);
     const page = await ctx.newPage();
-    await page.goto("/m/home", { waitUntil: "networkidle" }).catch(() => {});
+    await page.goto("/m/home", { waitUntil: "domcontentloaded" }).catch(() => {});
     await page.waitForTimeout(1500);
     // The briefing/attention rows must be full-height taps — not just the
     // ~12px name text. The name link stretches to the row height so a field
@@ -315,7 +346,7 @@ test.describe("Real-device field simulation", () => {
   test("primary/interactive text is readable on the small screen", async ({ browser }) => {
     const ctx = await deviceCtx(browser, IPHONE_UA);
     const page = await ctx.newPage();
-    await page.goto("/m/home", { waitUntil: "networkidle" }).catch(() => {});
+    await page.goto("/m/home", { waitUntil: "domcontentloaded" }).catch(() => {});
     await page.waitForTimeout(1200);
     // Interactive + heading text must be readable — a field user reads the
     // primary label, not the 8px micro sub-caption beneath it.

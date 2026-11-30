@@ -6,6 +6,8 @@ import { MobileLandList } from "./MobileLandList";
 import type { MobileColumnSpec } from "@/components/mobile/v2/export-share-bar";
 import { formatCurrencyCompact } from "@/lib/utils";
 import { DepartmentActivityFeed } from "@/components/department-activity-feed";
+import { NextActionCardView } from "@/components/mobile/v2/guidance";
+import { listNextDefs } from "@/lib/flow-map";
 
 /**
  * /m/land — mobile land portfolio. Shows land purchases with parcel
@@ -129,9 +131,22 @@ export default function MobileLandPage() {
           { key: "purchaseDate", label: "Purchase Date", format: "date" },
         ];
 
+        // Staged purchases awaiting their next document — the listNext queue.
+        const stagedCount = purchases.filter((p) => p.purchaseStage === "BOOKED" || p.purchaseStage === "BBA_SIGNED").length;
+        const listNext = listNextDefs("landPurchase")[0];
+
         return (
           <>
             <DepartmentActivityFeed department="land" />
+            {listNext && canManage && stagedCount > 0 ? (
+              <NextActionCardView
+                label={listNext.label(stagedCount)}
+                actionVerb="Show"
+                reason={listNext.reason}
+                tone="signal"
+                href={`/m/land?f=${listNext.filterChip === "BOOKED" ? "booked" : listNext.filterChip?.toLowerCase()}`}
+              />
+            ) : null}
             <MobileLandList
               items={serialized}
               exportTitle="Land & Parcels"

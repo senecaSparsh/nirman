@@ -158,7 +158,7 @@ async function CommandCenterContent() {
       orderBy: { countDate: "desc" }, take: 5,
       include: { location: { select: { name: true } } }}),
     prisma.builtUnit.findMany({
-      where: {...await scopeWhere("BuiltUnit"),  project: { companyId: company.id }, deletedAt: null, status: "AVAILABLE" },
+      where: {...await scopeWhere("BuiltUnit"),  project: { companyId: company.id }, deletedAt: null, status: "AVAILABLE", saleId: null },
       orderBy: { updatedAt: "desc" }, take: 5,
       include: { project: { select: { name: true } } }}),
     prisma.materialRequisition.findMany({

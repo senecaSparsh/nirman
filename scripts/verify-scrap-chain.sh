@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+[ "${VERIFY_WRITES_SRG_GL:-0}" = "1" ] || { echo "refusing: this script writes fake transactions into the dev database that holds SRG REALCON books. Set VERIFY_WRITES_SRG_GL=1 only on a scratch database." >&2; exit 2; }
 # Scrap generation → sale → cancel chain verification:
 #   generate scrap (project-tagged): SCRAP_GENERATED movement in at declared
 #     cost, GL Dr 1300 / Cr WIP(1500) — the project gets its cost back

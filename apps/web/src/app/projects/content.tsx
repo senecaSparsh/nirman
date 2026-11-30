@@ -87,7 +87,7 @@ export async function ProjectsContent() {
   const projectRows = projects.map((p) => {
     const units = p.builtUnits;
     const soldUnits = units.filter((u) => u.saleId != null).length;
-    const availableUnits = units.filter((u) => u.status === "AVAILABLE").length;
+    const availableUnits = units.filter((u) => u.status === "AVAILABLE" && u.saleId == null).length;
     const totalUnits = units.length;
     const pnl = pnlMap.get(p.id);
     const budget = toNum(p.totalBudget);

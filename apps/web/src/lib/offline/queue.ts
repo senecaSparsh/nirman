@@ -209,11 +209,14 @@ export async function listQueue(): Promise<QueuedOperation[]> {
  */
 export const MAX_AUTO_RETRY = 5;
 
-/** List only operations still awaiting sync (PENDING or FAILED — failed ones retry up to MAX_AUTO_RETRY). */
+/** List only operations still awaiting sync (PENDING, SYNCING, or FAILED — failed ones retry up to MAX_AUTO_RETRY). */
 export async function pendingQueue(): Promise<QueuedOperation[]> {
   const all = await listQueue();
   return all.filter(
-    (op) => op.status === "PENDING" || (op.status === "FAILED" && op.attempts < MAX_AUTO_RETRY),
+    (op) =>
+      op.status === "PENDING" ||
+      op.status === "SYNCING" ||
+      (op.status === "FAILED" && op.attempts < MAX_AUTO_RETRY),
   );
 }
 
@@ -283,6 +286,9 @@ const ENDPOINTS: Record<QueuedOperation["kind"], string> = {
   // replay; the server validates on sync and keeps FAILED ops for review.
   "expense-claim": "/api/expense-claims",
 };
+
+const DEFER_STATUSES = new Set([401, 425, 429, 502, 503]);
+const TIMEOUT_STATUSES = new Set([408, 504]);
 
 /**
  * Push queued operations to the server sequentially. Processes PENDING and FAILED
@@ -382,9 +388,14 @@ async function syncQueueInner(
       // Resolve pending photos captured offline: the op carries blob refs
       // (pendingPhotoIds) whose real URLs don't exist yet — a blob: preview
       // can't be posted. Upload each stored blob now, substitute the real
-      // URLs into photoUrls, then replay. A failed upload re-throws → the op
-      // stays PENDING and the next reconnect retries.
-      const payload = await resolvePendingPhotos(op.payload, fetchImpl);
+      // URLs into photoUrls, then replay. The resolved payload is saved on the
+      // op before the POST, so a retried POST sends an identical body.
+      const resolved = await uploadPendingPhotos(op.payload, fetchImpl);
+      if (resolved.payload !== op.payload) {
+        op.payload = resolved.payload;
+        await updateOp(op);
+      }
+      await discardPendingPhotos(resolved.uploaded);
       const res = await fetchImpl(endpoint, {
         method: "POST",
         headers: {
@@ -393,22 +404,65 @@ async function syncQueueInner(
           // retried POST replays the stored response instead of double-applying.
           "X-Idempotency-Key": op.id,
         },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(op.payload),
         credentials: "include",
       });
       if (res.ok) {
         const result = await res.json().catch(() => null);
-        op.status = "COMPLETED";
+        const parked = result as { submitError?: string | null; autoApproveError?: string | null; submitted?: boolean } | null;
+        const saveError = parked?.submitError ?? parked?.autoApproveError ?? null;
         op.result = result;
-        op.error = undefined;
-        completed += 1;
+        if (saveError) {
+          op.status = "FAILED";
+          op.error = parked?.autoApproveError
+            ? `Saved, but final approval failed — ${saveError}. Finish approval from its detail page.`
+            : `${parked?.submitted ? "Submitted, but approval failed" : "Saved as a draft, not submitted"} — ${saveError}. Finish it from its detail page.`;
+          op.attempts = MAX_AUTO_RETRY;
+          failed += 1;
+        } else {
+          op.status = "COMPLETED";
+          op.error = undefined;
+          completed += 1;
+        }
       } else {
         const body = await res.json().catch(() => null);
+        const message = (body && (body.error || body.message)) || "Something went wrong. Please try again.";
+        if (DEFER_STATUSES.has(res.status) || (res.status === 409 && res.headers.has("Retry-After"))) {
+          op.status = "PENDING";
+          op.attempts -= 1;
+          op.error = message;
+          await updateOp(op);
+          break;
+        }
+        if (TIMEOUT_STATUSES.has(res.status) && op.attempts < MAX_AUTO_RETRY) {
+          op.status = "PENDING";
+          op.error = message;
+          await updateOp(op);
+          continue;
+        }
         op.status = "FAILED";
-        op.error = (body && (body.error || body.message)) || "Something went wrong. Please try again.";
+        op.error = message;
+        if (body?.outcomeUnknown) op.attempts = MAX_AUTO_RETRY;
         failed += 1;
       }
     } catch (err: unknown) {
+      const photoStatus = (err as { photoStatus?: number })?.photoStatus;
+      if (photoStatus !== undefined) {
+        const message = err instanceof Error ? err.message : "Offline photo upload failed";
+        if (DEFER_STATUSES.has(photoStatus)) {
+          op.status = "PENDING";
+          op.attempts -= 1;
+          op.error = message;
+          await updateOp(op);
+          break;
+        }
+        const rejected = !TIMEOUT_STATUSES.has(photoStatus) && photoStatus >= 400 && photoStatus < 500;
+        op.status = !rejected && op.attempts < MAX_AUTO_RETRY ? "PENDING" : "FAILED";
+        op.error = message;
+        if (op.status === "FAILED") failed += 1;
+        await updateOp(op);
+        continue;
+      }
       // Network failure — leave it PENDING so it retries next sync.
       op.status = "PENDING";
       op.error = (err instanceof Error ? err.message : "Network error");
@@ -439,24 +493,25 @@ export function isOnline(): boolean {
  * the dead blob: previews — the posted payload then carries working links.
  * A failed upload re-throws so the op stays PENDING for the next reconnect.
  */
-async function resolvePendingPhotos(
+async function uploadPendingPhotos(
   payload: unknown,
   fetchImpl: typeof fetch,
-): Promise<unknown> {
+): Promise<{ payload: unknown; uploaded: string[] }> {
   if (
     typeof payload !== "object" ||
     payload === null ||
     !Array.isArray((payload as { pendingPhotoIds?: unknown }).pendingPhotoIds)
   ) {
-    return payload;
+    return { payload, uploaded: [] };
   }
   const { pendingPhotoIds, ...rest } = payload as {
     pendingPhotoIds: string[];
     photoUrls?: string[];
   };
-  if (pendingPhotoIds.length === 0) return rest;
-  const { getPendingPhoto, deletePendingPhoto } = await import("./photo-store");
+  if (pendingPhotoIds.length === 0) return { payload: rest, uploaded: [] };
+  const { getPendingPhoto } = await import("./photo-store");
   const resolvedUrls: string[] = [];
+  const uploaded: string[] = [];
   for (const id of pendingPhotoIds) {
     const stored = await getPendingPhoto(id).catch(() => null);
     if (!stored) continue; // already resolved or cleared
@@ -464,13 +519,19 @@ async function resolvePendingPhotos(
     formData.append("file", stored.blob, stored.fileName ?? "photo.jpg");
     const res = await fetchImpl("/api/uploads", { method: "POST", body: formData, credentials: "include" });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error ?? "Offline photo upload failed");
-    await deletePendingPhoto(id).catch(() => {});
+    if (!res.ok) throw Object.assign(new Error(data.error ?? "Offline photo upload failed"), { photoStatus: res.status });
+    uploaded.push(id);
     if (data.url) resolvedUrls.push(data.url);
   }
   const photoUrls = [
     ...(rest.photoUrls ?? []).filter((u) => !u.startsWith("blob:")),
     ...resolvedUrls,
   ];
-  return { ...rest, photoUrls };
+  return { payload: { ...rest, photoUrls }, uploaded };
+}
+
+async function discardPendingPhotos(ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const { deletePendingPhoto } = await import("./photo-store");
+  await Promise.all(ids.map((id) => deletePendingPhoto(id).catch(() => {})));
 }

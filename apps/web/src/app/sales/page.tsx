@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { prisma } from "@nirman/db";
 import { computeLateInterest } from "@nirman/services";
+import { sumAcceptedSalePrincipalPayments } from "@nirman/services/sale-policy";
 import { getCompany, toNum, scopeWhere, projectScopeFilter, getEffectivePermissions } from "@/lib/server";
 import { formatCurrency } from "@/lib/utils";
 import { PERM } from "@/lib/roles";
@@ -128,6 +129,7 @@ async function SalesContent({ searchParams }: { searchParams: Promise<{ tab?: st
 
   const saleRows: AssetSaleRow[] = sales.map((s) => {
     const totalPaid = s.payments.reduce((sum, p) => sum + (p.status === "VOID" || p.chequeStatus === "PENDING" || p.chequeStatus === "BOUNCED" ? 0 : toNum(p.amount) - toNum(p.interestAmount)), 0);
+    const totalRecorded = Math.max(toNum(s.depositAmount ?? 0), sumAcceptedSalePrincipalPayments(s.payments).toNumber());
     const parcel = s.landParcelId ? parcelMap.get(s.landParcelId) : null;
     const unit = s.builtUnitId ? unitMap.get(s.builtUnitId) : null;
     return {
@@ -227,7 +229,8 @@ async function SalesContent({ searchParams }: { searchParams: Promise<{ tab?: st
       paymentMode: s.paymentMode,
       notes: s.notes,
       totalPaid,
-      balanceDue: toNum(s.salePrice) + toNum(s.gstAmount) - totalPaid,
+      totalRecorded,
+      balanceDue: toNum(s.salePrice) + toNum(s.gstAmount) - totalPaid - toNum(s.tdsAmount),
       paymentCount: s.payments.length,
       // Document uploads
       atsDocumentUrl: s.atsDocumentUrl,
@@ -260,6 +263,7 @@ async function SalesContent({ searchParams }: { searchParams: Promise<{ tab?: st
     phone: c.phone,
     email: c.email,
     gstin: c.gstin,
+    pan: c.pan,
     address: c.address,
     activeSales: c._count.assetSales}));
 

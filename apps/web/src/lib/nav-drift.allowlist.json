@@ -50,6 +50,8 @@
     "PROCUREMENT_MANAGER": "permOnly"
   },
   "/finance/audit": {
+    "ACCOUNTANT": "permOnly",
+    "FINANCE_HEAD": "permOnly",
     "PROJECT_DIRECTOR": "permOnly"
   },
   "/finance/dpr-reconciliation": {

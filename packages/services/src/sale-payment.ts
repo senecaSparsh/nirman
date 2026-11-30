@@ -78,6 +78,12 @@ export async function createMaterialSalePayment(input: {
   const amount = new Decimal(input.amount);
   if (!amount.gt(0)) throw new ServiceError("Payment amount must be greater than 0");
 
+  // Money can't move tomorrow — backdating a collection is fine, a future
+  // payment date is a keying slip that corrupts the cash-day reports.
+  if (input.paymentDate && input.paymentDate.getTime() > Date.now() + 86_400_000) {
+    throw new ServiceError("Payment date cannot be in the future", 400);
+  }
+
   const payment = await withSerializableTransaction(async (tx) => {
     // 1. Validate the sale exists and belongs to the company
     const sale = await tx.materialSale.findFirst({
@@ -207,6 +213,7 @@ export async function createMaterialSalePayment(input: {
       paymentId: payment.id,
       amount,
       tdsAmount: tds,
+      entryDate: payment.paymentDate,
       postedById: input.userId,
     });
 

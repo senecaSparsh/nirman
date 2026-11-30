@@ -98,9 +98,10 @@ export function DeptFab({ items, badges, onOpenAll }: DeptFabProps) {
   // with count so adjacent chips keep ~45px+ of arc between them.
   const shown = items.slice(0, MAX_CHIPS - 1);
   const chipCount = shown.length + 1; // + "All"
-  const LIFT = 44;
-  const spread = Math.min(140, (chipCount - 1) * 26); // degrees
-  const radius = chipCount >= 7 ? 130 : chipCount === 6 ? 118 : 112;
+  const LIFT = 80;
+  // Wider chord between neighbouring chips so their centred labels clear each other.
+  const spread = Math.min(154, (chipCount - 1) * 22); // degrees
+  const radius = chipCount >= 7 ? 142 : chipCount === 6 ? 128 : 120;
   const angleFor = (i: number) =>
     chipCount === 1 ? 90 : 90 + spread / 2 - (i * spread) / (chipCount - 1);
 
@@ -165,7 +166,7 @@ export function DeptFab({ items, badges, onOpenAll }: DeptFabProps) {
                     : (chip.route!.shortTitle ?? chip.route!.title);
                 const Icon = chip.all ? LayoutGrid : chip.route!.icon;
                 const badge = chip.route ? badges[chip.route.path] : undefined;
-                const isActive = chip.route?.path === activeDept;
+                const isActive = !!chip.route && chip.route.path === activeDept;
 
                 const inner = (
                   <>
@@ -201,9 +202,9 @@ export function DeptFab({ items, badges, onOpenAll }: DeptFabProps) {
                         backgroundColor: "var(--color-paper)",
                         border: "1px solid var(--color-line)",
                         color: "var(--color-ink-950)",
-                        // Nudge toward the dome's axis — on the descending
-                        // half a centered pill clips the next chip's circle.
-                        transform: `translateX(${(-(x / radius) * 12).toFixed(1)}px)`,
+                        // Dead-center under the icon — an axis nudge made
+                        // end chips look mislabeled ("Stock"/"All" sat
+                        // visibly left/right of their circle).
                       }}
                     >
                       {label}

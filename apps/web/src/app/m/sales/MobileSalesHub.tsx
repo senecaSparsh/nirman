@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { useUrlFilter } from "@/lib/use-url-filter";
 import {CalendarClock, ContactRound, Flame, Phone, UserRoundCheck} from "lucide-react";
 import {type MobileColumnSpec} from "@/components/mobile/v2/export-share-bar";
 import { formatCurrencyCompact, formatDate } from "@/lib/utils";
@@ -47,9 +48,11 @@ export function MobileSalesHub({
   canCreate?: boolean;
   currentUserId?: string | null;
 }) {
-  const searchParams = useSearchParams();
-  const initialView = searchParams.get("tab") === "collections" ? "collections" : "pipeline";
-  const [view, setView] = useState<"pipeline" | "collections">(initialView);
+  // ?tab= is shared with the quick-actions bar's own sync — an unrelated
+  // value (e.g. ?tab=deals) must fall back to pipeline, so guard on read.
+  // useUrlFilter keeps the URL the source of truth on same-page client nav.
+  const [tabParam, setTabParam] = useUrlFilter<string>("tab", "pipeline");
+  const view: "pipeline" | "collections" = tabParam === "collections" ? "collections" : "pipeline";
   const csvColumns: MobileColumnSpec[] = [
     { key: "saleNumber", label: "Sale #" },
     { key: "customerName", label: "Customer" },
@@ -69,7 +72,7 @@ export function MobileSalesHub({
           { value: "collections", label: "Collections", count: stats.outstandingCount },
         ]}
         value={view}
-        onChange={setView}
+        onChange={(v) => setTabParam(v)}
         sticky={false}
       />
 

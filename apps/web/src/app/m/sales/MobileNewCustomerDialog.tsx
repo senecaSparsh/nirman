@@ -35,6 +35,7 @@ export function MobileNewCustomerDialog({
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [gstin, setGstin] = useState("");
+  const [pan, setPan] = useState("");
   const [address, setAddress] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -55,6 +56,7 @@ export function MobileNewCustomerDialog({
           phone: phone.trim() || null,
           email: email.trim() || null,
           gstin: gstin.trim() || null,
+          pan: pan.trim() || null,
           address: address.trim() || null,
         }),
       });
@@ -68,6 +70,7 @@ export function MobileNewCustomerDialog({
       setPhone("");
       setEmail("");
       setGstin("");
+      setPan("");
       setAddress("");
       onClose();
     } catch (err) {
@@ -116,19 +119,35 @@ export function MobileNewCustomerDialog({
 
           {/* Tax & Billing */}
           <SectionCard title="Tax & Billing">
-          {/* GSTIN — toUpperCase, stays inline */}
-          <div>
-            <label className="block text-m-caption font-bold mb-0" style={{ color: "var(--color-ink-700)" }}>
-              GSTIN
-            </label>
-            <input aria-label="GSTIN"
-              type="text"
-              value={gstin}
-              onChange={(e) => setGstin(e.target.value.toUpperCase())}
-              placeholder="27ABCDE1234F1Z5"
-              className="w-full h-7 px-1 text-m-caption font-mono uppercase outline-none border-b focus:border-b-2 transition-colors"
-              style={{ borderColor: "var(--color-line)", backgroundColor: "transparent", color: "var(--color-ink-950)" }}
-            />
+          {/* GSTIN + PAN — toUpperCase, stays inline */}
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="block text-m-caption font-bold mb-0" style={{ color: "var(--color-ink-700)" }}>
+                GSTIN
+              </label>
+              <input aria-label="GSTIN"
+                type="text"
+                value={gstin}
+                onChange={(e) => setGstin(e.target.value.toUpperCase())}
+                placeholder="27ABCDE1234F1Z5"
+                className="w-full h-7 px-1 text-m-caption font-mono uppercase outline-none border-b focus:border-b-2 transition-colors"
+                style={{ borderColor: "var(--color-line)", backgroundColor: "transparent", color: "var(--color-ink-950)" }}
+              />
+            </div>
+            <div>
+              <label className="block text-m-caption font-bold mb-0" style={{ color: "var(--color-ink-700)" }}>
+                PAN
+              </label>
+              <input aria-label="PAN"
+                type="text"
+                value={pan}
+                onChange={(e) => setPan(e.target.value.toUpperCase())}
+                placeholder="ABCDE1234F"
+                maxLength={10}
+                className="w-full h-7 px-1 text-m-caption font-mono uppercase outline-none border-b focus:border-b-2 transition-colors"
+                style={{ borderColor: "var(--color-line)", backgroundColor: "transparent", color: "var(--color-ink-950)" }}
+              />
+            </div>
           </div>
 
           {/* Address */}

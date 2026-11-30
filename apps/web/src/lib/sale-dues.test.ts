@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { principalCollected, saleContractValue, saleDues, saleDuesSummary } from "./sale-dues";
+import { isSaleInstallmentOverdue, principalCollected, saleContractValue, saleDues, saleDuesSummary } from "./sale-dues";
 
 const sale = (over: Partial<Parameters<typeof saleDues>[0]> = {}) => ({
   salePrice: 1_000_000,
@@ -95,5 +95,18 @@ describe("saleDuesSummary", () => {
 
   it("returns zeros for an empty book", () => {
     expect(saleDuesSummary([])).toEqual({ booked: 0, collected: 0, dues: 0, salesWithDues: 0 });
+  });
+});
+
+describe("isSaleInstallmentOverdue", () => {
+  const today = "2026-11-22";
+
+  it("uses calendar days and excludes paid, waived, or undated installments", () => {
+    expect(isSaleInstallmentOverdue({ status: "PARTIAL", dueDate: "2026-11-21T00:00:00.000Z" }, today)).toBe(true);
+    expect(isSaleInstallmentOverdue({ status: "PENDING", dueDate: "2026-11-22T00:00:00.000Z" }, today)).toBe(false);
+    expect(isSaleInstallmentOverdue({ status: "PAID", dueDate: "2026-11-20T00:00:00.000Z" }, today)).toBe(false);
+    expect(isSaleInstallmentOverdue({ status: "WAIVED", dueDate: "2026-11-20T00:00:00.000Z" }, today)).toBe(false);
+    expect(isSaleInstallmentOverdue({ status: "PENDING", dueDate: null }, today)).toBe(false);
+    expect(isSaleInstallmentOverdue({ status: "PENDING", dueDate: "2026-11-20T00:00:00.000Z" }, null)).toBe(false);
   });
 });

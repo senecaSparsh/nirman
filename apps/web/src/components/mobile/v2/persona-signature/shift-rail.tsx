@@ -197,8 +197,12 @@ export function ShiftRail({ data }: { data: ShiftData }) {
     >
       {!data.employee ? (
         <SignatureNote>
-          No employee record linked to your account — attendance and DPR
-          steps will appear once HR links one.
+          No employee record linked to your account — your own check-in and
+          DPR appear once HR links one. Crew work continues on the{" "}
+          <Link href="/m/site" className="font-medium underline underline-offset-2">
+            site page
+          </Link>
+          .
         </SignatureNote>
       ) : (
         <div className="px-3 py-2">

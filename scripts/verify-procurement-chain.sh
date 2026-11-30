@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+[ "${VERIFY_WRITES_SRG_GL:-0}" = "1" ] || { echo "refusing: this script writes fake transactions into the dev database that holds SRG REALCON books. Set VERIFY_WRITES_SRG_GL=1 only on a scratch database." >&2; exit 2; }
 # Procurement chain verification — PO → GRN → 3-way match → payment → GL.
 # Asserts quantities, statuses, stock movements, match verdicts and the
 # journal entry (Dr AP / Cr Cash / Cr TDS Payable), not just status flips.

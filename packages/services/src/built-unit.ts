@@ -92,14 +92,16 @@ export async function createBuiltUnits(input: CreateBuiltUnitsInput) {
       throw new ServiceError(`Unit numbers already exist: ${existing.map((e) => e.unitNumber).join(", ")}`);
     }
 
-    // Validate land parcel if provided (shared by all units in the batch)
-    const parcelId = input.units.find((u) => u.landParcelId)?.landParcelId ?? null;
-    if (parcelId) {
-      const parcel = await tx.landParcel.findFirst({
-        where: { id: parcelId, deletedAt: null },
+    // Validate land parcels — units in one batch may point at different plots
+    const parcelIds = [...new Set(input.units.map((u) => u.landParcelId).filter(Boolean))] as string[];
+    if (parcelIds.length > 0) {
+      const parcels = await tx.landParcel.findMany({
+        where: { id: { in: parcelIds }, deletedAt: null },
         select: { id: true },
       });
-      if (!parcel) throw new ServiceError("Land parcel not found or deleted", 404);
+      if (parcels.length !== parcelIds.length) {
+        throw new ServiceError("One or more land parcels not found or deleted", 404);
+      }
     }
 
     // Create units

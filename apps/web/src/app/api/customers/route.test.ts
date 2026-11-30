@@ -100,6 +100,7 @@ describe("PUT /api/customers (bulk import)", () => {
   beforeEach(() => {
     setSessionUser(OWNER);
     mockPrisma().customer!.findFirst.mockResolvedValue(null);
+    mockPrisma().customer!.findMany.mockReset().mockResolvedValue([]);
     mockPrisma().customer!.create.mockResolvedValue(prismaCustomer());
   });
 
@@ -114,10 +115,43 @@ describe("PUT /api/customers (bulk import)", () => {
     expect(res.status).toBe(403);
   });
 
+  it("keeps two customers with the same name when their phones differ", async () => {
+    mockPrisma().customer!.findMany.mockResolvedValueOnce([{ id: "x", phone: "9999999999" }]);
+    const res = await PUT(makeRequest("/api/customers", { method: "PUT", body: { items: [{ name: "Ramesh", phone: "9876543210" }] } }), {});
+    const body = await getJson<{ created: number; skipped: number }>(res);
+    expect(body.created).toBe(1);
+    expect(body.skipped).toBe(0);
+  });
+
+  it("dry run reports what would be created and writes nothing", async () => {
+    mockPrisma().customer!.create.mockClear();
+    const res = await PUT(makeRequest("/api/customers", { method: "PUT", body: { dryRun: true, items: [{ name: "New Customer" }] } }), {});
+    const body = await getJson<{ wouldCreate: number; created: number }>(res);
+    expect(body.wouldCreate).toBe(1);
+    expect(body.created).toBe(0);
+    expect(mockPrisma().customer!.create).not.toHaveBeenCalled();
+    expect(res.headers.get("X-Dry-Run")).toBe("1");
+  });
+
+  it("names the rows it skipped", async () => {
+    mockPrisma().customer!.findMany.mockResolvedValueOnce([{ id: "dup-9", phone: null }]);
+    const res = await PUT(makeRequest("/api/customers", { method: "PUT", body: { items: [{ name: "Old Customer" }] } }), {});
+    const body = await getJson<{ skippedRows: { row: number; name: string }[] }>(res);
+    expect(body.skippedRows).toEqual([{ row: 1, name: "Old Customer" }]);
+  });
+
+  it("writes the company onto each customer audit row", async () => {
+    mockPrisma().auditLog!.create.mockClear();
+    await PUT(makeRequest("/api/customers", { method: "PUT", body: { items: [{ name: "Audit Probe Co" }] } }), {});
+    expect(mockPrisma().auditLog!.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ action: "CUSTOMER_CREATE", companyId: expect.any(String) }) }),
+    );
+  });
+
   it("creates valid items and skips duplicates", async () => {
-    mockPrisma().customer!.findFirst
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({ id: "dup-1" });
+    mockPrisma().customer!.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: "dup-1", phone: "222" }]);
     const res = await PUT(
       makeRequest("/api/customers", {
         method: "PUT",

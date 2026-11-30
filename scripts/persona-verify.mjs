@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+if (process.env.ALLOW_DEV_DB_WRITES !== "1") { console.error("refusing: this script writes to the dev database that holds SRG REALCON's books. Set ALLOW_DEV_DB_WRITES=1 only against a scratch database."); process.exit(2); }
 /**
  * persona-verify.mjs — drive each SRG persona through their real domain on
  * production: sign-in → first-login password change → domain endpoints →
@@ -8,28 +9,30 @@
 const BASE = "http://localhost:3000";
 
 const PEOPLE = [
-  { n: "Vardaan", ph: "7017988293", pw: "UrSPBYkXnB7LLpqE", r: "OWNER",
+  { n: "Vardaan", ph: process.env.PERSONA_VARDAAN_PHONE, pw: process.env.PERSONA_VARDAAN_PASSWORD, r: "OWNER",
     own: ["/api/employees", "/api/users", "/api/expenses"],
     deny: [] },
-  { n: "Sanjeev", ph: "9412230391", pw: "EJjux6qNK8FEKKFe", r: "ADMIN",
+  { n: "Sanjeev", ph: process.env.PERSONA_SANJEEV_PHONE, pw: process.env.PERSONA_SANJEEV_PASSWORD, r: "ADMIN",
     own: ["/api/users", "/api/employees"],
     deny: [] },
-  { n: "Anurag", ph: "7302920202", pw: "WnVArVPABu6MFNZ", r: "PD",
+  { n: "Anurag", ph: process.env.PERSONA_ANURAG_PHONE, pw: process.env.PERSONA_ANURAG_PASSWORD, r: "PD",
     own: ["/api/projects", "/api/dprs", "/api/work-orders"],
     deny: ["/api/users"] },
-  { n: "Manish", ph: "7302920201", pw: "AxN3PVmLJUab5ipr", r: "FH",
+  { n: "Manish", ph: process.env.PERSONA_MANISH_PHONE, pw: process.env.PERSONA_MANISH_PASSWORD, r: "FH",
     own: ["/api/expenses", "/api/payroll", "/api/vendors"],
     deny: ["/api/users"] },
-  { n: "Raviraj", ph: "9520002752", pw: "gTmxeREwHuGmr5YA", r: "PM",
+  { n: "Raviraj", ph: process.env.PERSONA_RAVIRAJ_PHONE, pw: process.env.PERSONA_RAVIRAJ_PASSWORD, r: "PM",
     own: ["/api/suppliers", "/api/purchase-orders", "/api/materials"],
     deny: ["/api/users"] },
-  { n: "Mani", ph: "7302920203", pw: "9yJR972hRktSeEk", r: "SM",
+  { n: "Mani", ph: process.env.PERSONA_MANI_PHONE, pw: process.env.PERSONA_MANI_PASSWORD, r: "SM",
     own: ["/api/leads", "/api/customers"],
     deny: ["/api/payroll"] },
-  { n: "Yash", ph: "7302920205", pw: "CqKJftjhCW8PJpiy", r: "SE",
+  { n: "Yash", ph: process.env.PERSONA_YASH_PHONE, pw: process.env.PERSONA_YASH_PASSWORD, r: "SE",
     own: ["/api/dprs", "/api/attendance", "/api/stock"],
     deny: ["/api/users"] },
 ];
+
+if (PEOPLE.some((p) => !p.ph || !p.pw)) { console.error("set PERSONA_<NAME>_PHONE and PERSONA_<NAME>_PASSWORD for all seven personas"); process.exit(2); }
 
 const sleep = (ms) => new Promise((s) => setTimeout(s, ms));
 

@@ -1,16 +1,19 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@nirman/db";
-import { seedDefaultCategories } from "@nirman/services";
+import { seedCompanyDefaults } from "@nirman/services";
 import { apiHandler, getManageableCompanyIds, json, requirePermission } from "@/lib/server";
 import { PERM } from "@/lib/roles";
 import { z } from "zod";
+import { gstinSchema, panSchema } from "@/lib/schemas";
+
+const upperTaxId = (v: unknown) => (typeof v === "string" ? v.trim().toUpperCase() || null : v);
 
 const companyCreateSchema = z.object({
   name: z.string().min(1, "Name is required"),
   // Short code used in document numbers (e.g. "SRG" → PO-SRG-260914-0001).
   code: z.string().trim().min(1).max(10).regex(/^[A-Za-z0-9]+$/, "Code must be letters/digits only").optional().nullable(),
-  gstin: z.string().optional().nullable(),
-  pan: z.string().optional().nullable(),
+  gstin: z.preprocess(upperTaxId, gstinSchema),
+  pan: z.preprocess(upperTaxId, panSchema),
   address: z.string().optional().nullable(),
   // Verified HQ geo-fence — same shape as the PATCH schema.
   lat: z.coerce.number().min(-90).max(90).optional().nullable(),
@@ -128,11 +131,12 @@ export const POST = apiHandler(async (req: NextRequest) => {
     throw err;
   }
 
-  // Seed default construction categories for the new company.
+  // Seed the full starter kit for the new company: GL chart, expense
+  // categories, a warehouse location (and site stores for any projects).
   // Non-throwing — if this fails, the company is still usable; the user
   // can create categories manually. Logged for debugging.
   try {
-    await seedDefaultCategories(created.id);
+    await seedCompanyDefaults(created.id);
   } catch (err) {
     console.error("[company-create] failed to seed default categories (non-fatal):", err);
   }

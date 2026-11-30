@@ -1,3 +1,4 @@
+if (process.env.VERIFY_WRITES_SRG_GL !== "1") { console.error("refusing: this probe writes fake transactions into the dev database that holds SRG REALCON books. Set VERIFY_WRITES_SRG_GL=1 only on a scratch database."); process.exit(2); }
 /**
  * Race pack — Layer 6 of the testing roadmap.
  *

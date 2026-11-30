@@ -90,6 +90,13 @@ export {
 export { checkApprovalBacklog, checkBooksHealth, checkReraValidity, checkRateContractExpiry } from "./approval-backlog";
 export { importBankStatement } from "./bank-statement";
 export { closeFinancialYear } from "./fy-close";
+export {
+  monthStart,
+  consumePeriodOverride,
+  grantPeriodOverride,
+  revokePeriodOverride,
+  listPeriodOverrides,
+} from "./period-lock";
 
 // Issue — material consumption into projects or departments (cost centers)
 export { issueMaterialsToProject, issueMaterialsToDepartment, cancelMaterialIssue, createMaterialIssueRequest, executeMaterialIssue, amountInWords } from "./issue";
@@ -928,6 +935,7 @@ export {
   generateDueRentSchedules,
   markOverdueRentPayments,
   sendRentDueReminders,
+  previewRentDueReminders,
   uploadRentAgreement,
   uploadDraft,
   type CreateTenancyInput,
@@ -1171,6 +1179,7 @@ export {
   recordSchedulePayment,
   waiveScheduleItem,
   sendPaymentDueReminders,
+  previewPaymentDueReminders,
   computeRealEstateGst,
   type LeadSource,
   type LeadStage,
@@ -1303,6 +1312,13 @@ export {
   type StatutoryKind,
 } from "./statutory-payment";
 export { checkStatutoryDeadlines } from "./statutory-reminders";
+
+// BOCW cess (D27) — per-project welfare-board cess, self-assessed
+export {
+  bocwCessStatus,
+  recordBocwCessPayment,
+  voidBocwCessPayment,
+} from "./bocw-cess";
 
 // Collections — allottee demand notices + RERA late-payment interest (MCLR+2%)
 export { computeLateInterest, sendDemandNotice, LATE_INTEREST_RATE, type LateInterest } from "./collections";

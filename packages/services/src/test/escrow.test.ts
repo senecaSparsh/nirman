@@ -74,6 +74,8 @@ describe("Escrow — designated-account ledgering + certified withdrawals", () =
       companyId: fixture.company.id,
       projectId: fixture.project.id, amount: 25000,
       purpose: "certified cost", engineerName: "E", architectName: "A", caName: "C",
+      certificateUrl: "https://files.example.test/rera-form-3.pdf",
+      certifiedCumulativeLimit: 50000,
     });
     expect(w.withdrawalNo).toBe(1);
     const lines = await prisma.journalLine.findMany({ where: { entityId: w.id }, include: { account: { select: { code: true } } } });
@@ -81,6 +83,38 @@ describe("Escrow — designated-account ledgering + certified withdrawals", () =
     expect(lines.find((l) => l.credit.gt(0))!.account.code).toBe("1060");
     const bal = await prisma.$transaction((tx) => projectEscrowLedgerBalance(tx, fixture.company.id, fixture.project.id));
     expect(bal.toNumber()).toBe(15000);
+  });
+
+  it("refuses a cumulative withdrawal above the certificate limit", async () => {
+    const { fixture, sale } = await setup(true);
+    await prisma.$transaction(async (tx) => {
+      await postDepositReceived(tx, { companyId: fixture.company.id, assetSaleId: sale.id, amount: new Decimal(40000) });
+    });
+    const base = {
+      companyId: fixture.company.id, projectId: fixture.project.id,
+      purpose: "certified cost", engineerName: "E", architectName: "A", caName: "C",
+      certificateUrl: "https://files.example.test/rera-form-3.pdf", certifiedCumulativeLimit: 50000,
+    };
+    await recordEscrowWithdrawal({ ...base, amount: 25000 });
+    await expect(recordEscrowWithdrawal({ ...base, amount: 25001 })).rejects.toThrow("Cumulative withdrawals");
+  });
+
+  it("rejects insecure certificate URLs", async () => {
+    const { fixture } = await setup(true);
+    await expect(recordEscrowWithdrawal({
+      companyId: fixture.company.id, projectId: fixture.project.id, amount: 1000,
+      purpose: "certified cost", engineerName: "E", architectName: "A", caName: "C",
+      certificateUrl: "http://files.example.test/rera-form-3.pdf", certifiedCumulativeLimit: 2000,
+    })).rejects.toThrow("must use HTTPS");
+  });
+
+  it("requires a signed certificate link", async () => {
+    const { fixture } = await setup(true);
+    await expect(recordEscrowWithdrawal({
+      companyId: fixture.company.id, projectId: fixture.project.id, amount: 1000,
+      purpose: "certified cost", engineerName: "E", architectName: "A", caName: "C",
+      certifiedCumulativeLimit: 2000,
+    })).rejects.toThrow("certificate link is required");
   });
 
   it("refuses a withdrawal bigger than the ledgered escrow", async () => {
@@ -92,6 +126,8 @@ describe("Escrow — designated-account ledgering + certified withdrawals", () =
       companyId: fixture.company.id,
       projectId: fixture.project.id, amount: 10001,
       purpose: "x", engineerName: "E", architectName: "A", caName: "C",
+      certificateUrl: "https://files.example.test/rera-form-3.pdf",
+      certifiedCumulativeLimit: 50000,
     })).rejects.toThrow("exceeds");
   });
 
@@ -101,6 +137,8 @@ describe("Escrow — designated-account ledgering + certified withdrawals", () =
       companyId: fixture.company.id,
       projectId: fixture.project.id, amount: 1000,
       purpose: "x", engineerName: "E", architectName: "A", caName: "C",
+      certificateUrl: "https://files.example.test/rera-form-3.pdf",
+      certifiedCumulativeLimit: 50000,
     })).rejects.toThrow("designated escrow");
   });
 
@@ -113,6 +151,8 @@ describe("Escrow — designated-account ledgering + certified withdrawals", () =
       companyId: fixture.company.id,
       projectId: fixture.project.id, amount: 40000,
       purpose: "certified cost", engineerName: "E", architectName: "A", caName: "C",
+      certificateUrl: "https://files.example.test/rera-form-3.pdf",
+      certifiedCumulativeLimit: 50000,
     });
     await voidEscrowWithdrawal({ withdrawalId: w.id, voidReason: "entered twice", companyId: fixture.company.id });
     const bal = await prisma.$transaction((tx) => projectEscrowLedgerBalance(tx, fixture.company.id, fixture.project.id));
@@ -129,6 +169,8 @@ describe("Escrow — designated-account ledgering + certified withdrawals", () =
       companyId: other.id,
       projectId: fixture.project.id, amount: 1000,
       purpose: "x", engineerName: "E", architectName: "A", caName: "C",
+      certificateUrl: "https://files.example.test/rera-form-3.pdf",
+      certifiedCumulativeLimit: 50000,
     })).rejects.toThrow("not found");
   });
 });

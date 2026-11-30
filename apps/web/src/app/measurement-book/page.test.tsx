@@ -14,6 +14,7 @@ vi.mock("next/server", async () => {
 vi.mock("@nirman/services", () => ({
   resolveUserScope: vi.fn(async () => null),
   logAction: vi.fn(async () => {}),
+  canAutoApprove: vi.fn(() => false),
   ServiceError: class ServiceError extends Error {},
 }));
 

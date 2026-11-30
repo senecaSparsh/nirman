@@ -3,6 +3,7 @@ import Decimal from "decimal.js";
 import { logAction } from "./audit";
 import { ServiceError } from "./errors";
 import { nextSequenceNumber } from "./sequence";
+import { consumePeriodOverride, isWithinLockedPeriod } from "./period-lock";
 
 /**
  * General Ledger Posting Service — the accounting layer behind the costing.
@@ -83,6 +84,7 @@ export const CHART_OF_ACCOUNTS = [
   { code: "6300", name: "Loss on Asset Disposal", type: "EXPENSE" as const },
   { code: "6400", name: "Depreciation Expense", type: "EXPENSE" as const },
   { code: "6450", name: "Bad Debts Written Off", type: "EXPENSE" as const },
+  { code: "6500", name: "BOCW Cess Expense", type: "EXPENSE" as const },
 ];
 
 /** Account code constants — used by posting functions so codes are typo-proof. */
@@ -137,6 +139,7 @@ export const ACCT = {
   BROKERAGE_EXPENSE: "6200",
   LOSS_ON_DISPOSAL: "6300",
   DEPRECIATION_EXPENSE: "6400",
+  BOCW_CESS_EXPENSE: "6500",
 } as const;
 
 /**
@@ -330,10 +333,20 @@ export async function postJournalEntry(
   // into it again. Reversals are dated today, so they pass; a backdated
   // edit into a filed month is what this stops.
   const company = await tx.company.findUnique({ where: { id: input.companyId }, select: { glLockedUntil: true } });
-  if (company?.glLockedUntil && d <= company.glLockedUntil) {
-    throw new ServiceError(
-      `Books locked through ${company.glLockedUntil.toISOString().slice(0, 10)} — cannot post an entry dated ${d.toISOString().slice(0, 10)}. Unlock the period or post with a current date.`,
-    );
+  if (company?.glLockedUntil && isWithinLockedPeriod(d, company.glLockedUntil)) {
+    // Soft lock: a one-shot ClosedPeriodOverride granted by an OWNER lets this
+    // one entry through and is consumed + audited here.
+    const overridden = await consumePeriodOverride(tx, {
+      companyId: input.companyId,
+      entryDate: d,
+      actorId: input.postedById,
+    });
+    if (!overridden) {
+      throw new ServiceError(
+        `Books locked through ${company.glLockedUntil.toISOString().slice(0, 10)} — cannot post an entry dated ${d.toISOString().slice(0, 10)}. An OWNER can grant a one-time override (with a logged reason) or unlock the period.`,
+        423,
+      );
+    }
   }
 
   const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
@@ -756,6 +769,9 @@ export async function postPaymentReceived(
     assetSaleId: string;
     paymentId: string;
     amount: Decimal;
+    /** Economic date of the payment — a backdated collection posts a
+     *  backdated entry (the period lock rejects dates in locked months). */
+    entryDate?: Date;
     postedById?: string;
   },
 ) {
@@ -765,6 +781,7 @@ export async function postPaymentReceived(
     sourceType: "PAYMENT_RECEIVED",
     sourceId: opts.paymentId,
     memo: "Payment received against sale",
+    entryDate: opts.entryDate,
     postedById: opts.postedById,
     lines: [
       { accountCode: cashAccount, debit: opts.amount, credit: 0, entityType: "AssetSalePayment", entityId: opts.paymentId },
@@ -792,6 +809,7 @@ export async function postLateInterestReceived(
      *  Delayed-payment interest is consideration → GST-taxable; the collected
      *  amount is treated as GST-inclusive and split base/output-GST. */
     gstRate?: Decimal | number;
+    entryDate?: Date; // see postPaymentReceived — the collection's real date
     postedById?: string;
   },
 ) {
@@ -810,6 +828,7 @@ export async function postLateInterestReceived(
     sourceType: "PAYMENT_RECEIVED",
     sourceId: opts.paymentId,
     memo: "Late-payment interest received",
+    entryDate: opts.entryDate,
     postedById: opts.postedById,
     lines: [
       { accountCode: cashAccount, debit: opts.amount, credit: 0, entityType: "AssetSalePayment", entityId: opts.paymentId, memo: "Late interest collected" },
@@ -862,6 +881,7 @@ export async function postDepositReceived(
     companyId: string;
     assetSaleId: string;
     amount: Decimal;
+    entryDate?: Date; // the deposit's real receipt date when backdated
     postedById?: string;
   },
 ) {
@@ -871,6 +891,7 @@ export async function postDepositReceived(
     sourceType: "ASSET_SALE_DEPOSIT",
     sourceId: opts.assetSaleId,
     memo: "Customer deposit received (sale pending)",
+    entryDate: opts.entryDate,
     postedById: opts.postedById,
     lines: [
       { accountCode: cashAccount, debit: opts.amount, credit: 0, entityType: "AssetSale", entityId: opts.assetSaleId, memo: "Deposit cash received" },
@@ -954,6 +975,7 @@ export async function postMaterialSalePayment(
     /** Buyer-side TDS deducted from the payment — recoverable via 26AS.
      *  The receivable settles the full AR; cash gets only what arrived. */
     tdsAmount?: Decimal | number;
+    entryDate?: Date; // the collection's real date when backdated
     postedById?: string;
   },
 ) {
@@ -963,6 +985,7 @@ export async function postMaterialSalePayment(
     sourceType: "MATERIAL_SALE_PAYMENT",
     sourceId: opts.paymentId,
     memo: tds.gt(0) ? "Payment received against material sale (net of buyer TDS)" : "Payment received against material sale",
+    entryDate: opts.entryDate,
     postedById: opts.postedById,
     lines: [
       { accountCode: ACCT.CASH, debit: opts.amount, credit: 0, entityType: "MaterialSalePayment", entityId: opts.paymentId },
@@ -1378,6 +1401,7 @@ export async function postSupplierPayment(
     amount: Decimal;
     tdsAmount?: Decimal;
     netPaidAmount?: Decimal;
+    entryDate?: Date; // the payment's real date when backdated
     postedById?: string;
   },
 ) {
@@ -1395,6 +1419,7 @@ export async function postSupplierPayment(
     sourceType: "SUPPLIER_PAYMENT",
     sourceId: opts.supplierPaymentId,
     memo: "Payment to supplier",
+    entryDate: opts.entryDate,
     postedById: opts.postedById,
     lines,
   });
@@ -1806,6 +1831,9 @@ export async function postDirectPurchase(
      *  there is no payment path for it, so crediting AP would leave an
      *  unpayable orphan on the payables ledger. */
     supplierId?: string | null;
+    /** Paise-level rounding adjustment on the supplier bill — posts to the
+     *  round-off account so AP/CASH equals the actual bill amount. */
+    roundOff?: Decimal;
     lines: { qty: Decimal; unitCost: Decimal; gstRate: Decimal }[];
   },
 ) {
@@ -1817,12 +1845,29 @@ export async function postDirectPurchase(
     subtotal = subtotal.plus(lineSubtotal);
     gst = gst.plus(lineGst);
   }
-  const total = subtotal.plus(gst);
+  const roundOff = new Decimal(opts.roundOff ?? 0);
+  const total = subtotal.plus(gst).plus(roundOff);
   if (total.isZero()) return null;
 
   const settleLeg = opts.supplierId
     ? { accountCode: ACCT.AP, debit: new Decimal(0), credit: total, entityType: "DirectPurchase", entityId: opts.directPurchaseId, memo: "Payable to supplier" }
     : { accountCode: ACCT.CASH, debit: new Decimal(0), credit: total, entityType: "DirectPurchase", entityId: opts.directPurchaseId, memo: "Paid in cash (spot purchase, no supplier)" };
+
+  const lines: { accountCode: string; debit: Decimal; credit: Decimal; entityType?: string; entityId?: string; memo?: string }[] = [
+    { accountCode: ACCT.INVENTORY, debit: subtotal, credit: new Decimal(0), entityType: "DirectPurchase", entityId: opts.directPurchaseId, memo: "Materials received (direct purchase)" },
+    { accountCode: ACCT.INPUT_GST, debit: gst, credit: new Decimal(0), memo: "Input GST (ITC)" },
+    settleLeg,
+  ];
+  if (!roundOff.isZero()) {
+    // Positive roundOff on a purchase = extra cost → debit round-off;
+    // negative = we owe less → credit round-off.
+    lines.push({
+      accountCode: ACCT.ROUND_OFF,
+      debit: roundOff.gt(0) ? roundOff : new Decimal(0),
+      credit: roundOff.gt(0) ? new Decimal(0) : roundOff.abs(),
+      memo: "Round-off on direct purchase",
+    });
+  }
 
   return postJournalEntry(tx, {
     companyId: opts.companyId,
@@ -1830,11 +1875,7 @@ export async function postDirectPurchase(
     sourceId: opts.directPurchaseId,
     memo: "Direct purchase — materials received",
     postedById: opts.postedById,
-    lines: [
-      { accountCode: ACCT.INVENTORY, debit: subtotal, credit: 0, entityType: "DirectPurchase", entityId: opts.directPurchaseId, memo: "Materials received (direct purchase)" },
-      { accountCode: ACCT.INPUT_GST, debit: gst, credit: 0, memo: "Input GST (ITC)" },
-      settleLeg,
-    ],
+    lines,
   });
 }
 

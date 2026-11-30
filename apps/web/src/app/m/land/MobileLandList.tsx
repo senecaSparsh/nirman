@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { useUrlFilter } from "@/lib/use-url-filter";
 import { MobileLink as Link } from "@/components/mobile/mobile-link";
 import {
   TrendingUp,
@@ -122,7 +123,11 @@ export function MobileLandList({
   const [showNew, setShowNew] = useState(false);
   const [showWizard, setShowWizard] = useState(false);
   const [showBook, setShowBook] = useState(false);
-  const [filter, setFilter] = useState<"all" | "booked" | "possessed" | "balance">("all");
+  // ?f= deep link (next-action card) — URL is the source of truth even on
+  // same-page client nav. Guard: an unrelated ?f value falls back to "all".
+  const VALID_FILTERS = ["all", "booked", "possessed", "balance"] as const;
+  const [f, setF] = useUrlFilter<string>("f", "all");
+  const filter = (VALID_FILTERS as readonly string[]).includes(f) ? (f as (typeof VALID_FILTERS)[number]) : "all";
 
   // A purchase is "sub-divided" if it has been partitioned (root split into
   // sub-parcels) OR has more than 1 sellable parcel. "Whole" = single parcel.
@@ -281,7 +286,7 @@ export function MobileLandList({
               ]}
               active={filter}
               defaultValue="all"
-              onChange={(v) => setFilter(v as "all" | "booked" | "possessed" | "balance")}
+              onChange={(v) => setF(v)}
             />
             {exportTitle && exportRows && exportColumns ? (
               <MobileExportShareIcons
@@ -294,7 +299,7 @@ export function MobileLandList({
           </div>
         }
         showClear={query !== "" || filter !== "all"}
-        onClear={() => { setQuery(""); setFilter("all"); }}
+        onClear={() => { setQuery(""); setF("all"); }}
       />
 
       {/* ── Two vertical columns: Whole | Sub-divided (matches desktop) ── */}

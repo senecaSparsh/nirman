@@ -162,9 +162,9 @@ export function ApprovalsView({
   // push every pending order/indent through unchecked.
   async function bulkApprovePOs(pos: ApprovalPORow[]) {
     const ok = await confirm({
-      title: `Approve ${pos.length} purchase order${pos.length === 1 ? "" : "s"}?`,
-      description: `This approves all ${pos.length} visible PO${pos.length === 1 ? "" : "s"} at once. Reject individually if any need changes.`,
-      confirmLabel: `Approve ${pos.length}`,
+      title: `Approve & order ${pos.length} purchase order${pos.length === 1 ? "" : "s"}?`,
+      description: `This approves and marks ordered all ${pos.length} visible PO${pos.length === 1 ? "" : "s"} at once. The app doesn't contact suppliers. Reject individually if any need changes.`,
+      confirmLabel: `Approve & order ${pos.length}`,
     });
     if (!ok) return;
     setBulkApproving(true);
@@ -177,7 +177,7 @@ export function ApprovalsView({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Batch approve failed");
       const { succeeded, failed } = data.summary;
-      if (succeeded > 0) toast.success(`Approved ${succeeded} PO${succeeded === 1 ? "" : "s"}`);
+      if (succeeded > 0) toast.success(`Approved & ordered ${succeeded} PO${succeeded === 1 ? "" : "s"}`);
       if (failed > 0) toast.error(`${failed} PO${failed === 1 ? "" : "s"} failed to approve`);
     } catch {
       toast.error("Batch approve failed");
@@ -322,7 +322,7 @@ export function ApprovalsView({
                       onClick={() => bulkApprovePOs(filteredPOs.filter((po) => po.canApprove))}
                     >
                       {bulkApproving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
-                      Approve All
+                      Approve & order all
                     </Button>
                   )}
                 </div>
@@ -468,6 +468,7 @@ function RejectReasonDialog({
 
 function POApprovalRow({ po }: { po: ApprovalPORow }) {
   const router = useRouter();
+  const [confirm, confirmDialog] = useConfirm();
   const [acting, setActing] = useState(false);
   const [done, setDone] = useState(false);
   const [rejected, setRejected] = useState(false);
@@ -475,6 +476,14 @@ function POApprovalRow({ po }: { po: ApprovalPORow }) {
   const [showDetails, setShowDetails] = useState(false);
 
   async function act(action: "approve" | "reject", reason?: string) {
+    if (action === "approve") {
+      const ok = await confirm({
+        title: `Approve & order ${po.poNumber}?`,
+        description: `${formatCurrency(po.total)} to ${po.supplierName}.${po.wouldExceedBudget ? " This takes the project over budget." : ""} Approval marks it ordered. The app doesn't contact the supplier, so send the PO to them yourself.`,
+        confirmLabel: "Approve & order",
+      });
+      if (!ok) return;
+    }
     setActing(true);
     try {
       const res = await fetch(`/api/purchase-orders/${po.id}`, {
@@ -488,7 +497,7 @@ function POApprovalRow({ po }: { po: ApprovalPORow }) {
       }
       if (action === "approve") {
         toast.success(`PO ${po.poNumber} approved & ordered`, {
-          description: "The order has been placed with the supplier automatically.",
+          description: "Marked as ordered. The app doesn't contact the supplier, so send them the PO yourself.",
           action: {
             label: "View PO",
             onClick: () => router.push(`/procurement?po=${po.id}`),
@@ -587,10 +596,11 @@ function POApprovalRow({ po }: { po: ApprovalPORow }) {
               {acting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <X className="h-3.5 w-3.5" />} Reject
             </Button>
             <Button size="sm" disabled={acting} onClick={() => act("approve")}>
-              {acting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />} Approve
+              {acting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />} Approve & order
             </Button>
           </div>
         )}
+        {confirmDialog}
         <RejectReasonDialog
           open={rejectOpen}
           onOpenChange={setRejectOpen}

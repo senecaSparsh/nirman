@@ -69,12 +69,12 @@ export function PurchaseOrderDetailView({
       if (!res.ok) throw new Error(data.error ?? "Action failed");
       if (action === "order") {
         toast.success("Order placed with supplier", {
-          description: "The supplier has been sent the order. Receive goods when they arrive.",
+          description: "Marked as ordered. The app doesn't contact the supplier, so send them the PO yourself. Receive goods when they arrive.",
           action: { label: "Receive Goods", onClick: () => setRecvOpen(true) },
         });
       } else if (action === "approve") {
         toast.success(`PO ${detail.poNumber} approved & ordered`, {
-          description: "The order has been placed with the supplier automatically.",
+          description: "Marked as ordered. The app doesn't contact the supplier, so send them the PO yourself.",
           action: { label: "Receive Goods", onClick: () => setRecvOpen(true) },
         });
       } else if (action === "cancel") {

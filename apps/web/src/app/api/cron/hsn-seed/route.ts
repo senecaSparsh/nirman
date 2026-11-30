@@ -16,8 +16,9 @@ import { apiHandler, json } from "@/lib/server";
  * refresh the JSON, then this cron pushes it to the DB.
  *
  * After seeding, runs `relinkCategoryGstRates()` to propagate any GST
- * rate changes from the government master to MaterialCategory rows,
- * so the category dropdown always shows the current rate.
+ * rate changes from the government master to MaterialCategory and
+ * Material rows, so category dropdowns and purchase-form auto-fill
+ * always show the current rate.
  *
  * Auth: requires CRON_SECRET header.
  *
@@ -48,7 +49,12 @@ export const POST = apiHandler(async (req: NextRequest) => {
       updated: relink.updated,
       changes: relink.changes,
       orphans: relink.orphans,
+      materialsChecked: relink.materialsChecked,
+      materialsUpdated: relink.materialsUpdated,
+      materialOverrides: relink.materialOverrides,
+      materialChanges: relink.materialChanges,
+      materialChangesTruncated: relink.materialChangesTruncated,
     },
-    message: `HSN/GST master re-seeded (v${version}, ${result.created} entries). ${relink.updated} category GST rate${relink.updated !== 1 ? "s" : ""} updated.`,
+    message: `HSN/GST master re-seeded (v${version}, ${result.created} entries). ${relink.updated} category + ${relink.materialsUpdated} material GST rates updated.`,
   });
 }, { skipSession: true, rateLimit: false });

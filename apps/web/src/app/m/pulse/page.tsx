@@ -5,8 +5,8 @@ import {
   getTallySyncStats,
   lowStockAlerts,
   leaseExpiryAlerts,
-  canAutoApprove,
 } from "@nirman/services";
+import { actionableApprovalCounts } from "@/lib/approval-actionable";
 import {
   ClipboardCheck,
   TrendingUp,
@@ -18,7 +18,7 @@ import {
   Plus,
   Wallet,
 } from "lucide-react";
-import { toNum, scopeWhere, getCurrentUser } from "@/lib/server";
+import { toNum, scopeWhere } from "@/lib/server";
 import { PERM } from "@/lib/roles";
 import { formatCurrencyCompact, formatNumber, formatDate } from "@/lib/utils";
 import {
@@ -48,27 +48,19 @@ import { MobileHubPage } from "@/components/mobile/v2/hub-page";
 export default function PulsePage() {
   return (
     <MobileHubPage perm={PERM.FINANCE_VIEW} what="executive dashboard" permission="finance.view">
-      {async ({ company, actingRole }) => {
+      {async ({ company }) => {
         // ── Lightweight summary queries ───────────────────────────────
         // The portfolio summary uses cached Project fields (kept fresh by
         // reallocateProjectCosts) — no per-project P&L recomputation here.
-        // Approval counts must match /m/pulse/attention: it hides the
-        // viewer's own pending items for non-tier-1 approvers (they can't
-        // self-approve), so "N things need you" stays honest.
-        const user = await getCurrentUser();
-        const hideSelf = !canAutoApprove(actingRole);
-        const notSelf = hideSelf && user ? { not: user.id } : undefined;
+        // Approval counts come from the SAME helper the nav badge, briefing
+        // and /approvals use — one definition of "waiting on you" so Pulse,
+        // the bell and the queue can never disagree (they used to each count
+        // their own subset with different self/perm/rank rules).
         const [
           portfolio,
           tallyStats,
           lowStock,
-          draftPOs,
-          pendingReqs,
-          pendingDprs,
-          pendingClaims,
-          pendingGatePasses,
-          pendingExpenses,
-          pendingRaBills,
+          approvalCounts,
           oldestPO,
           oldestReq,
           oldestDpr,
@@ -88,29 +80,7 @@ export default function PulsePage() {
             variance: 0,
           })),
           lowStockAlerts(company.id).catch(() => []),
-          prisma.purchaseOrder.count({
-            where: { companyId: company.id, status: "DRAFT", createdById: notSelf },
-          }),
-          prisma.materialRequisition.count({
-            where: { ...await scopeWhere("MaterialRequisition"), project: { companyId: company.id }, status: "SUBMITTED", requestedById: notSelf },
-          }),
-          prisma.dailyProgressReport.count({
-            where: { companyId: company.id, approvalStatus: { in: ["SUBMITTED", "SUB_ADMIN_APPROVED"] }, submittedById: notSelf },
-          }),
-          prisma.expenseClaim.count({
-            where: { companyId: company.id, status: "SUBMITTED", claimantId: notSelf, ...await scopeWhere("ExpenseClaim", {}) },
-          }),
-          // Same categories the attention drill-down counts — keep the
-          // headline number consistent with the detail page.
-          prisma.gatePass.count({
-            where: { companyId: company.id, status: "PENDING", submittedById: notSelf, ...await scopeWhere("GatePass", {}) },
-          }),
-          prisma.expense.count({
-            where: { companyId: company.id, status: "PENDING", submittedById: notSelf, ...await scopeWhere("Expense", {}) },
-          }),
-          prisma.raBill.count({
-            where: { companyId: company.id, status: "SUBMITTED", createdById: notSelf, submittedById: notSelf, ...await scopeWhere("RaBill", {}) },
-          }),
+          actionableApprovalCounts(company.id),
           // Approval aging — the oldest item waiting in each queue. When
           // these sit >48h the owner needs to see it (and the cron
           // escalation job nudges the responsible manager).
@@ -160,7 +130,7 @@ export default function PulsePage() {
           }),
         ]);
 
-        const approvalCount = draftPOs + pendingReqs + pendingDprs + pendingClaims + pendingGatePasses + pendingExpenses + pendingRaBills;
+        const approvalCount = approvalCounts.total;
         const oldestPendingAt = [
           oldestPO._min.createdAt,
           oldestReq._min.createdAt,
@@ -189,25 +159,29 @@ export default function PulsePage() {
                 hint={`${portfolio.activeProjectCount} active`}
                 icon={Building2}
                 tone="signal"
+                href="/m/projects"
               />
               <MobileStatCard
-                label="Revenue"
+                label="Booked"
                 value={formatCurrencyCompact(toNum(portfolio.totalRevenue))}
                 hint={`${formatNumber(portfolio.soldUnits, 0)} sold`}
                 icon={TrendingUp}
                 tone="go"
+                href="/m/sales"
               />
               <MobileStatCard
                 label="Avg Margin"
                 value={`${formatNumber(toNum(portfolio.avgMarginPct), 1)}%`}
                 hint={`${formatCurrencyCompact(toNum(portfolio.totalProfit))}`}
                 icon={Wallet}
+                href="/m/profit-center"
               />
               <MobileStatCard
                 label="Units Avail."
                 value={formatNumber(portfolio.availableUnits, 0)}
                 hint={`${formatCurrencyCompact(toNum(portfolio.unsoldAssetValue))}`}
                 icon={Package}
+                href="/m/units"
               />
             </div>
 
@@ -295,7 +269,7 @@ export default function PulsePage() {
                   return (
                     <MobileRow
                       key={p.id}
-                      href={`/m/projects`}
+                      href={`/m/projects/${p.id}`}
                       icon={Building2}
                       title={p.name}
                       subtitle={`${formatCurrencyCompact(cost)} spent · ${formatNumber(p.soldUnits, 0)}/${formatNumber(p.unitCount, 0)} sold`}

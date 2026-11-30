@@ -21,6 +21,7 @@ vi.mock("@nirman/services", async () => {
 });
 
 import { PATCH } from "./route";
+import { canSelfApprovePurchaseOrder } from "@nirman/services";
 
 const OWNER = { role: "OWNER" as const, id: "user-owner-1" };
 
@@ -70,5 +71,18 @@ describe("PATCH /api/purchase-orders/[id] validation", () => {
   it("still rejects an unknown action with 400", async () => {
     const res = await PATCH(post({ action: "detonate" }), makeCtx("po-1"));
     expect(res.status).toBe(400);
+  });
+
+  it("lets an owner reject a PO they raised", async () => {
+    mockPrisma().purchaseOrder!.findFirst.mockResolvedValue({ id: "po-1", projectId: "p-1", createdById: OWNER.id });
+    const res = await PATCH(post({ action: "reject", rejectionReason: "Rate too high" }), makeCtx("po-1"));
+    expect(res.status).toBe(200);
+  });
+
+  it("still blocks a creator who cannot self-approve from rejecting their own PO", async () => {
+    mockPrisma().purchaseOrder!.findFirst.mockResolvedValue({ id: "po-1", projectId: "p-1", createdById: OWNER.id });
+    vi.mocked(canSelfApprovePurchaseOrder).mockReturnValueOnce(false);
+    const res = await PATCH(post({ action: "reject", rejectionReason: "Rate too high" }), makeCtx("po-1"));
+    expect(res.status).toBe(403);
   });
 });

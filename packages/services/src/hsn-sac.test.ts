@@ -14,7 +14,7 @@ describe("HSN/SAC Auto-Fetch (D24)", () => {
       expect(results.every((r) => r.type === "HSN")).toBe(true);
       const cement = results.find((r) => r.code === "2523");
       expect(cement).toBeDefined();
-      expect(cement!.gstRate).toBe(28);
+      expect(cement!.gstRate).toBe(18);
     });
 
     it("searches HSN codes by keyword (steel)", async () => {

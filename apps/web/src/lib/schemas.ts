@@ -6,9 +6,31 @@ import { isValidGstin } from "@/lib/validate";
  * GSTN mod-36 check digit. Empty string is tolerated (forms submit ""
  * for cleared fields). A bad GSTIN costs input tax credit, so reject
  * it at the API boundary, not just the form. */
-const gstinSchema = z.string().optional().nullable().refine(
-  (v) => v == null || v === "" || isValidGstin(v),
-  { message: "Invalid GSTIN" },
+export const gstinSchema = z.preprocess(
+  (v) => (typeof v === "string" ? v.trim().toUpperCase() : v),
+  z.string().optional().nullable().refine(
+    (v) => v == null || v === "" || isValidGstin(v),
+    { message: "Invalid GSTIN" },
+  ).transform((v) => (v === "" ? null : v)),
+);
+
+export const panSchema = z.preprocess(
+  (v) => (typeof v === "string" ? v.trim().toUpperCase() : v),
+  z.string().optional().nullable().refine(
+    (v) => v == null || v === "" || /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(v),
+    { message: "PAN must be 5 letters + 4 digits + 1 letter (e.g. ABCDE1234F)" },
+  ).transform((v) => (v === "" ? null : v)),
+);
+
+/** IFSC field — optional, but when present must match the RBI format
+ * (4 bank letters + 0 + 6 branch alphanumerics). A mistyped IFSC fails at
+ * the bank's NEFT/RTGS gateway — reject it here, not at payment time. */
+export const ifscSchema = z.preprocess(
+  (v) => (typeof v === "string" ? v.trim().toUpperCase() : v),
+  z.string().optional().nullable().refine(
+    (v) => v == null || v === "" || /^[A-Z]{4}0[A-Z0-9]{6}$/.test(v),
+    { message: "IFSC must be 4 letters + 0 + 6 characters (e.g. HDFC0001234)" },
+  ).transform((v) => (v === "" ? null : v)),
 );
 
 // ───────────────────────────────────────────────────────────
@@ -111,6 +133,9 @@ export const projectSchema = z.object({
   // ── RERA escrow (70% designated account) ──
   escrowBankName: z.string().max(200).optional().nullable(),
   escrowAccountNo: z.string().max(50).optional().nullable(),
+  // ── BOCW cess (welfare board, 1–2% by state under the 1996 Act) ──
+  bocwCessRate: z.coerce.number().min(0).max(2, "BOCW cess rate is 1–2% under the Act").optional().nullable(),
+  bocwCessRegNo: z.string().max(100).optional().nullable(),
 });
 
 export const projectPhaseSchema = z.object({
@@ -138,14 +163,14 @@ export const supplierSchema = z.object({
   udyamNo: z.string().max(30).optional().nullable(),
   // Tax identity — PAN drives Form 26Q filings and the Sec 206AA 20% floor
   // when absent. Format: AAAAA9999A.
-  pan: z.string().regex(/^[A-Z]{5}[0-9]{4}[A-Z]$/, "PAN must be 5 letters + 4 digits + 1 letter (e.g. ABCDE1234F)").optional().nullable().or(z.literal("").transform(() => null)),
+  pan: panSchema,
   tdsSection: z.string().max(20).optional().nullable(),
   tdsRate: z.coerce.number().finite().min(0).max(100, "TDS rate must be 0–100%").optional().nullable(),
   // Disbursement coordinates — needed for NEFT/RTGS payment runs and
   // cheque reconciliation. Plain text, not secrets.
   bankName: z.string().max(120).optional().nullable(),
   bankAccountNo: z.string().max(30).optional().nullable(),
-  bankIfsc: z.string().max(15).optional().nullable(),
+  bankIfsc: ifscSchema,
   upiId: z.string().max(120).optional().nullable(),
   // Go-live payable — unpaid bills carried in from before the system.
   // Sets balanceOwed + posts Dr Opening Equity / Cr AP in the same tx so
@@ -334,7 +359,16 @@ export const receiveGoodsSchema = z.object({
   unloadedAt: z.coerce.date().optional(),
   unloadingLocation: z.string().max(200).optional(),
   unloadingRemarks: z.string().max(1000).optional(),
-});
+}).refine(
+  (v) =>
+    (v.gatePassNo?.trim()?.length ?? 0) > 0 ||
+    (v.receivingPhotoUrl?.trim()?.length ?? 0) > 0 ||
+    (v.photos?.length ?? 0) > 0 ||
+    (v.unloadingSlipNo?.trim()?.length ?? 0) > 0 ||
+    (v.challanNumber?.trim()?.length ?? 0) > 0 ||
+    (v.weighbridgeTicketNo?.trim()?.length ?? 0) > 0,
+  { message: "Proof of delivery required — gate pass no., receiving photo, delivery photo, unloading slip, supplier challan, or weighbridge ticket no." },
+);
 
 export const rejectDeliverySchema = z.object({
   rejectionReason: z.string().min(1, "Rejection reason is required").max(2000),
@@ -653,6 +687,9 @@ export const customerSchema = z.object({
   phone: z.string().optional().nullable(),
   email: optionalEmail,
   gstin: gstinSchema,
+  // Buyer's PAN — the seller needs it to verify the buyer's Form 26QB
+  // deposit (194-IA TDS) shows up in 26AS and to chase Form 16B.
+  pan: panSchema,
   address: z.string().optional().nullable(),
 });
 
@@ -768,6 +805,9 @@ export const paymentSchema = z.object({
   interestAmount: z.coerce.number().finite().min(0).optional().nullable(),
   mode: z.string().min(1, "Payment mode is required"),
   reference: z.string().optional().nullable(),
+  // When the money actually moved — a collection keyed next morning keeps
+  // its real date (the GL posts at this date).
+  paymentDate: z.string().optional().nullable(),
   // Cheque details
   chequeNo: z.string().max(200).optional().nullable(),
   chequeDate: z.string().optional().nullable(),
@@ -779,6 +819,8 @@ export const depositSchema = z.object({
   depositAmount: z.coerce.number().finite().max(1e10, "Value exceeds system limit (1e10)").positive("Deposit amount must be > 0"),
   paymentMode: z.string().optional(),
   reference: z.string().optional().nullable(),
+  // Same backdating rule as payments — the day cash moved, not the day keyed.
+  paymentDate: z.string().optional().nullable(),
   // Cheque details
   chequeNo: z.string().max(200).optional().nullable(),
   chequeDate: z.string().optional().nullable(),
@@ -1034,7 +1076,7 @@ export const requisitionSchema = z.object({
 export const subcontractorSchema = z.object({
   name: z.string().min(1, "Name is required"),
   gstin: gstinSchema,
-  pan: z.string().regex(/^[A-Z]{5}[0-9]{4}[A-Z]$/, "PAN must be 5 letters + 4 digits + 1 letter (e.g. ABCDE1234F)").optional().nullable().or(z.literal("").transform(() => null)),
+  pan: panSchema,
   phone: z.string().optional().nullable(),
   email: optionalEmail,
   address: z.string().optional().nullable(),
@@ -1099,7 +1141,7 @@ export const employeeSchema = z.object({
   activeProjectId: z.string().optional().nullable(),
   active: z.boolean().optional(),
   reportingLocationId: z.string().optional().nullable(),
-  hierarchyLevel: z.coerce.number().int().min(1).max(6).optional().nullable(),
+  hierarchyLevel: z.coerce.number().int().min(1).max(10).optional().nullable(),
   // Reporting line — the Employee ID of the manager this person reports to.
   // Works for all employees, including those without login accounts.
   reportsToEmployeeId: z.string().optional().nullable(),
@@ -1117,7 +1159,7 @@ export const employeeSchema = z.object({
   payDay: z.coerce.number().int().min(1).max(31).optional().nullable(),
   bankAccountHolder: z.string().optional().nullable(),
   bankAccountNumber: z.string().optional().nullable(),
-  bankIfsc: z.string().optional().nullable(),
+  bankIfsc: ifscSchema,
   bankName: z.string().optional().nullable(),
   bankBranch: z.string().optional().nullable(),
   panNumber: z.string().optional().nullable(),

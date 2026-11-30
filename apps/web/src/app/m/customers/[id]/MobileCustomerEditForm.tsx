@@ -6,6 +6,7 @@ import { Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 import { BottomSheet } from "@/components/mobile/v2/bottom-sheet";
 import { SectionCard, UnderlineInput } from "@/components/mobile/v2/form-primitives";
+import { isValidGstin, pan as panRule } from "@/lib/validate";
 
 interface CustomerData {
   id: string;
@@ -13,6 +14,7 @@ interface CustomerData {
   phone: string | null;
   email: string | null;
   gstin: string | null;
+  pan: string | null;
   address: string | null;
   version: number;
 }
@@ -29,6 +31,7 @@ export function MobileCustomerEditForm({
   const [phone, setPhone] = useState(customer.phone ?? "");
   const [email, setEmail] = useState(customer.email ?? "");
   const [gstin, setGstin] = useState(customer.gstin ?? "");
+  const [pan, setPan] = useState(customer.pan ?? "");
   const [address, setAddress] = useState(customer.address ?? "");
   const [saving, setSaving] = useState(false);
 
@@ -41,9 +44,13 @@ export function MobileCustomerEditForm({
       toast.error("Invalid email address");
       return;
     }
-    const gstinRegex = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}[Z]{1}[0-9A-Z]{1}$/;
-    if (gstin && !gstinRegex.test(gstin)) {
-      toast.error("Invalid GSTIN format (e.g., 22AAAAA0000A1Z5)");
+    if (gstin && !isValidGstin(gstin)) {
+      toast.error("Invalid GSTIN — check the 15 characters including the last check digit");
+      return;
+    }
+    const panError = panRule(pan);
+    if (panError) {
+      toast.error(panError);
       return;
     }
     setSaving(true);
@@ -56,6 +63,7 @@ export function MobileCustomerEditForm({
           phone: phone.trim() || null,
           email: email.trim() || null,
           gstin: gstin.trim() || null,
+          pan: pan.trim() || null,
           address: address.trim() || null,
           version: customer.version, // optimistic lock — detect a concurrent edit
         }),
@@ -117,15 +125,27 @@ export function MobileCustomerEditForm({
             </div>
           </div>
 
-          {/* GSTIN */}
-          <UnderlineInput
-            label="GSTIN"
-            value={gstin}
-            onChange={(v) => setGstin(v.toUpperCase())}
-            mono
-            placeholder="22AAAAA0000A1Z5"
-            maxLength={15}
-          />
+          {/* GSTIN + PAN */}
+          <div className="grid grid-cols-2 gap-2 divide-x" style={{ borderColor: "var(--color-line)" }}>
+            <UnderlineInput
+              label="GSTIN"
+              value={gstin}
+              onChange={(v) => setGstin(v.toUpperCase())}
+              mono
+              placeholder="22AAAAA0000A1Z5"
+              maxLength={15}
+            />
+            <div className="pl-2">
+              <UnderlineInput
+                label="PAN"
+                value={pan}
+                onChange={(v) => setPan(v.toUpperCase())}
+                mono
+                placeholder="ABCDE1234F"
+                maxLength={10}
+              />
+            </div>
+          </div>
 
           {/* Address — textarea, not supported by UnderlineInput */}
           <div>

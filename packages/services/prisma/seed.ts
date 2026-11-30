@@ -410,8 +410,8 @@ async function main() {
 
   // ── 7. Materials (with reorder point + EOQ so alerts work) ──
   const materials = [
-    { code: "CEM-OPC53", name: "Cement OPC 53 Grade (50kg)", categoryId: catMap["Cement & Binding"], unit: "BAG", standardCost: 380, gstRate: 28, minStock: 200, reorderPoint: 300, economicOrderQty: 800, hsnCode: "25232900" },
-    { code: "CEM-PPC", name: "Cement PPC (50kg)", categoryId: catMap["Cement & Binding"], unit: "BAG", standardCost: 340, gstRate: 28, minStock: 150, reorderPoint: 250, economicOrderQty: 600, hsnCode: "25232900" },
+    { code: "CEM-OPC53", name: "Cement OPC 53 Grade (50kg)", categoryId: catMap["Cement & Binding"], unit: "BAG", standardCost: 380, gstRate: 18, minStock: 200, reorderPoint: 300, economicOrderQty: 800, hsnCode: "25232900" },
+    { code: "CEM-PPC", name: "Cement PPC (50kg)", categoryId: catMap["Cement & Binding"], unit: "BAG", standardCost: 340, gstRate: 18, minStock: 150, reorderPoint: 250, economicOrderQty: 600, hsnCode: "25232900" },
     { code: "STL-TMT12", name: "TMT Steel Rebar 12mm", categoryId: catMap["Steel & Rebar"], unit: "KG", standardCost: 78, gstRate: 18, minStock: 5000, reorderPoint: 8000, economicOrderQty: 10000, hsnCode: "72142090" },
     { code: "STL-TMT16", name: "TMT Steel Rebar 16mm", categoryId: catMap["Steel & Rebar"], unit: "KG", standardCost: 80, gstRate: 18, minStock: 3000, reorderPoint: 5000, economicOrderQty: 8000, hsnCode: "72142090" },
     { code: "BRK-RED", name: "Red Clay Brick (Class A)", categoryId: catMap["Bricks & Blocks"], unit: "NOS", standardCost: 7, gstRate: 5, minStock: 20000, reorderPoint: 30000, economicOrderQty: 50000 },
@@ -1966,7 +1966,7 @@ async function main() {
     realtyCatMap[c.name] = row.id;
   }
   const realtyMaterials = [
-    { code: "CEM-OPC53", name: "OPC 53 Cement 50kg", categoryId: realtyCatMap["Cement & Binding"], unit: "BAG", standardCost: 385, gstRate: 28, hsnCode: "25232910" },
+    { code: "CEM-OPC53", name: "OPC 53 Cement 50kg", categoryId: realtyCatMap["Cement & Binding"], unit: "BAG", standardCost: 385, gstRate: 18, hsnCode: "25232910" },
     { code: "STL-TMT12", name: "TMT Rebar 12mm Fe500", categoryId: realtyCatMap["Steel & Rebar"], unit: "KG", standardCost: 79, gstRate: 18, hsnCode: "72142090" },
     { code: "STL-TMT16", name: "TMT Rebar 16mm Fe500", categoryId: realtyCatMap["Steel & Rebar"], unit: "KG", standardCost: 81, gstRate: 18, hsnCode: "72142090" },
     { code: "BRK-RED", name: "Red Clay Brick", categoryId: realtyCatMap["Bricks & Blocks"], unit: "NOS", standardCost: 7.5, gstRate: 5, hsnCode: "69041000" },
@@ -2224,7 +2224,7 @@ async function main() {
     infraCatMap[c.name] = row.id;
   }
   const infraMaterials = [
-    { code: "CEM-OPC53", name: "OPC 53 Cement 50kg", categoryId: infraCatMap["Cement & Binding"], unit: "BAG", standardCost: 380, gstRate: 28, hsnCode: "25232910" },
+    { code: "CEM-OPC53", name: "OPC 53 Cement 50kg", categoryId: infraCatMap["Cement & Binding"], unit: "BAG", standardCost: 380, gstRate: 18, hsnCode: "25232910" },
     { code: "STL-TMT16", name: "TMT Rebar 16mm Fe500", categoryId: infraCatMap["Steel & Rebar"], unit: "KG", standardCost: 78, gstRate: 18, hsnCode: "72142090" },
     { code: "AGG-20MM", name: "Aggregate 20mm", categoryId: infraCatMap["Sand & Aggregate"], unit: "CFT", standardCost: 55, gstRate: 5, hsnCode: "25171010" },
     { code: "SND-RIVER", name: "River Sand", categoryId: infraCatMap["Sand & Aggregate"], unit: "CFT", standardCost: 45, gstRate: 5, hsnCode: "25059000" },
@@ -2864,9 +2864,9 @@ async function main() {
     { code: "STL-TMT20", name: "TMT Steel Rebar 20mm", categoryId: catMap["Steel & Rebar"], unit: "KG", standardCost: 79, gstRate: 18, minStock: 2000, reorderPoint: 4000, economicOrderQty: 6000, hsnCode: "72142090", grade: "Fe500D", specification: "IS 1786" },
     { code: "STL-TMT25", name: "TMT Steel Rebar 25mm", categoryId: catMap["Steel & Rebar"], unit: "KG", standardCost: 78, gstRate: 18, minStock: 1000, reorderPoint: 2500, economicOrderQty: 5000, hsnCode: "72142090", grade: "Fe500D", specification: "IS 1786" },
     // Cement — more variants
-    { code: "CEM-OPC43", name: "Cement OPC 43 Grade (50kg)", categoryId: catMap["Cement & Binding"], unit: "BAG", standardCost: 360, gstRate: 28, minStock: 150, reorderPoint: 250, economicOrderQty: 500, hsnCode: "25232900", grade: "OPC 43", specification: "IS 269" },
-    { code: "CEM-SRC", name: "Sulphate Resistant Cement (50kg)", categoryId: catMap["Cement & Binding"], unit: "BAG", standardCost: 420, gstRate: 28, minStock: 50, reorderPoint: 100, economicOrderQty: 300, hsnCode: "25232900", grade: "SRC", specification: "IS 12330" },
-    { code: "CEM-WHITE", name: "White Cement (40kg)", categoryId: catMap["Cement & Binding"], unit: "BAG", standardCost: 550, gstRate: 28, minStock: 30, reorderPoint: 60, economicOrderQty: 150, hsnCode: "25232100" },
+    { code: "CEM-OPC43", name: "Cement OPC 43 Grade (50kg)", categoryId: catMap["Cement & Binding"], unit: "BAG", standardCost: 360, gstRate: 18, minStock: 150, reorderPoint: 250, economicOrderQty: 500, hsnCode: "25232900", grade: "OPC 43", specification: "IS 269" },
+    { code: "CEM-SRC", name: "Sulphate Resistant Cement (50kg)", categoryId: catMap["Cement & Binding"], unit: "BAG", standardCost: 420, gstRate: 18, minStock: 50, reorderPoint: 100, economicOrderQty: 300, hsnCode: "25232900", grade: "SRC", specification: "IS 12330" },
+    { code: "CEM-WHITE", name: "White Cement (40kg)", categoryId: catMap["Cement & Binding"], unit: "BAG", standardCost: 550, gstRate: 18, minStock: 30, reorderPoint: 60, economicOrderQty: 150, hsnCode: "25232100" },
     // Sand & Aggregate — more
     { code: "SND-M", name: "M-Sand (Manufactured)", categoryId: catMap["Sand & Aggregate"], unit: "CFT", standardCost: 38, gstRate: 5, minStock: 1500, reorderPoint: 2500, economicOrderQty: 5000, hsnCode: "25051000" },
     { code: "AGG-10MM", name: "10mm Aggregate", categoryId: catMap["Sand & Aggregate"], unit: "CFT", standardCost: 58, gstRate: 5, minStock: 800, reorderPoint: 1200, economicOrderQty: 3000, hsnCode: "25171000" },
@@ -3672,23 +3672,216 @@ async function main() {
   const equipNames = ["Excavator", "Backhoe Loader", "Concrete Mixer", "Tower Crane", "Batching Plant", "Road Roller", "Asphalt Paver", "Soil Compactor", "Generator", "Welding Machine", "Bar Bending Machine", "Bar Cutting Machine", "Plate Compactor", "Tipper Truck", "Water Tanker", "Pickup Truck", "Vibrator", "Scaffolding Set", "CNC Router", "Laser Cutter"];
 
   // ── MB1. Procedural materials (~576 more for ~640 total) ─────
+  // Per-category item pools — real construction materials with the UoM a
+  // storekeeper would actually count them in (the old `${cat} Item ${n}` +
+  // random-unit generator produced "Cement & Binding Item 291" measured in
+  // litres, which read as broken data on every picker).
   console.log("  MB1: Materials (576)…");
-  const matCatEntries = Object.entries(catMap);
+  type SeedItem = { n: string; u: string; c: [number, number]; g: number };
+  const CATEGORY_ITEMS: Record<string, { hsn: string; items: SeedItem[] }> = {
+    "Cement & Binding": { hsn: "252329", items: [
+      { n: "Cement OPC 53 Grade (50kg)", u: "BAG", c: [360, 420], g: 28 },
+      { n: "Cement OPC 43 Grade (50kg)", u: "BAG", c: [340, 390], g: 28 },
+      { n: "Cement PPC (50kg)", u: "BAG", c: [320, 370], g: 28 },
+      { n: "White Cement (25kg)", u: "BAG", c: [550, 700], g: 28 },
+      { n: "AAC Block Jointing Mortar (40kg)", u: "BAG", c: [280, 360], g: 18 },
+      { n: "Ready Plaster Mortar Mix (40kg)", u: "BAG", c: [260, 340], g: 18 },
+      { n: "Lime Powder (25kg)", u: "BAG", c: [180, 260], g: 5 },
+      { n: "Microsilica / Silica Fume (25kg)", u: "BAG", c: [900, 1400], g: 18 },
+      { n: "Grout GP2 Non-Shrink (25kg)", u: "BAG", c: [650, 950], g: 18 },
+      { n: "Rapid Setting Cement (50kg)", u: "BAG", c: [480, 620], g: 28 },
+    ]},
+    "Steel & Rebar": { hsn: "721420", items: [
+      { n: "TMT Steel Rebar 8mm Fe500", u: "KG", c: [62, 75], g: 18 },
+      { n: "TMT Steel Rebar 10mm Fe500", u: "KG", c: [64, 76], g: 18 },
+      { n: "TMT Steel Rebar 12mm Fe500", u: "KG", c: [66, 80], g: 18 },
+      { n: "TMT Steel Rebar 16mm Fe500", u: "KG", c: [68, 82], g: 18 },
+      { n: "TMT Steel Rebar 20mm Fe500", u: "KG", c: [70, 85], g: 18 },
+      { n: "TMT Steel Rebar 25mm Fe500", u: "KG", c: [70, 86], g: 18 },
+      { n: "Binding Wire 18 Gauge (25kg coil)", u: "KG", c: [70, 90], g: 18 },
+      { n: "MS Angle 50x50x6mm", u: "KG", c: [60, 75], g: 18 },
+      { n: "MS Plate 6mm", u: "KG", c: [62, 78], g: 18 },
+      { n: "Welded Wire Mesh 6mm 150x150", u: "KG", c: [72, 95], g: 18 },
+    ]},
+    "Bricks & Blocks": { hsn: "690410", items: [
+      { n: "Red Clay Brick Class A", u: "NOS", c: [6, 10], g: 5 },
+      { n: "Red Clay Brick Class B", u: "NOS", c: [4, 8], g: 5 },
+      { n: "Fly Ash Brick", u: "NOS", c: [5, 9], g: 5 },
+      { n: "AAC Block 600x200x100", u: "NOS", c: [32, 45], g: 18 },
+      { n: "AAC Block 600x200x150", u: "NOS", c: [40, 55], g: 18 },
+      { n: "AAC Block 600x200x200", u: "NOS", c: [55, 75], g: 18 },
+      { n: "Concrete Solid Block 4 inch", u: "NOS", c: [28, 40], g: 18 },
+      { n: "Concrete Solid Block 6 inch", u: "NOS", c: [38, 52], g: 18 },
+      { n: "Concrete Solid Block 8 inch", u: "NOS", c: [48, 68], g: 18 },
+      { n: "Kerb Stone 450x300x150", u: "NOS", c: [85, 140], g: 18 },
+      { n: "Paver Block 60mm Grey", u: "NOS", c: [22, 35], g: 18 },
+    ]},
+    "Sand & Aggregate": { hsn: "250510", items: [
+      { n: "River Sand (Grade M)", u: "CFT", c: [40, 65], g: 5 },
+      { n: "M-Sand (Manufactured)", u: "CFT", c: [35, 55], g: 5 },
+      { n: "Plaster Sand (Fine)", u: "CFT", c: [45, 70], g: 5 },
+      { n: "20mm Aggregate", u: "CFT", c: [45, 70], g: 5 },
+      { n: "10mm Aggregate", u: "CFT", c: [45, 68], g: 5 },
+      { n: "40mm Aggregate", u: "CFT", c: [40, 62], g: 5 },
+      { n: "Stone Dust / Quarry Dust", u: "CFT", c: [25, 42], g: 5 },
+      { n: "Gravel / Ballast 20mm", u: "CFT", c: [38, 60], g: 5 },
+    ]},
+    "Electrical": { hsn: "854449", items: [
+      { n: "Electrical Wire 1.0 sqmm FR", u: "MTR", c: [10, 18], g: 18 },
+      { n: "Electrical Wire 1.5 sqmm FR", u: "MTR", c: [14, 24], g: 18 },
+      { n: "Electrical Wire 2.5 sqmm FR", u: "MTR", c: [20, 34], g: 18 },
+      { n: "Electrical Wire 4.0 sqmm FR", u: "MTR", c: [32, 52], g: 18 },
+      { n: "Electrical Wire 6.0 sqmm FR", u: "MTR", c: [48, 78], g: 18 },
+      { n: "3-Core Flexible Cable 2.5 sqmm", u: "MTR", c: [55, 90], g: 18 },
+      { n: "Armoured Cable 4-Core 10 sqmm", u: "MTR", c: [160, 260], g: 18 },
+      { n: "Cat6 Networking Cable", u: "MTR", c: [14, 26], g: 18 },
+      { n: "PVC Conduit 20mm Medium", u: "MTR", c: [18, 32], g: 18 },
+      { n: "PVC Conduit 25mm Heavy", u: "MTR", c: [26, 44], g: 18 },
+    ]},
+    "Plumbing & Sanitary": { hsn: "391723", items: [
+      { n: "CPVC Pipe 3/4 inch SDR11", u: "MTR", c: [85, 140], g: 18 },
+      { n: "CPVC Pipe 1 inch SDR11", u: "MTR", c: [110, 180], g: 18 },
+      { n: "UPVC Pipe 4 inch SWR", u: "MTR", c: [180, 280], g: 18 },
+      { n: "PVC Elbow 3/4 inch", u: "NOS", c: [8, 20], g: 18 },
+      { n: "PVC Tee 3/4 inch", u: "NOS", c: [10, 24], g: 18 },
+      { n: "Ball Valve 1 inch CPVC", u: "NOS", c: [140, 260], g: 18 },
+      { n: "Floor Trap PVC 4 inch", u: "NOS", c: [90, 180], g: 18 },
+      { n: "CPVC Solvent Cement 118ml", u: "NOS", c: [90, 160], g: 18 },
+      { n: "GI Pipe 2 inch Class B", u: "MTR", c: [260, 420], g: 18 },
+      { n: "Bib Cock CP (Brass)", u: "NOS", c: [350, 700], g: 18 },
+      { n: "Wash Basin Wall Hung", u: "NOS", c: [1400, 3200], g: 18 },
+      { n: "EWC Floor Mounted", u: "NOS", c: [3200, 7500], g: 18 },
+    ]},
+    "Paint & Finishes": { hsn: "320910", items: [
+      { n: "Acrylic Primer Interior", u: "LTR", c: [110, 160], g: 18 },
+      { n: "Acrylic Emulsion White Interior", u: "LTR", c: [160, 260], g: 18 },
+      { n: "Exterior Emulsion Weatherproof", u: "LTR", c: [220, 380], g: 18 },
+      { n: "Synthetic Enamel Paint", u: "LTR", c: [280, 450], g: 18 },
+      { n: "Wall Putty (40kg bag)", u: "BAG", c: [700, 950], g: 18 },
+      { n: "Distemper (20kg)", u: "BAG", c: [550, 800], g: 18 },
+      { n: "Texture Finish Coat", u: "LTR", c: [380, 620], g: 18 },
+      { n: "Wood Polish / Varnish", u: "LTR", c: [420, 700], g: 18 },
+      { n: "Paint Thinner", u: "LTR", c: [110, 180], g: 18 },
+      { n: "Anti-Carbonation Exterior Coat", u: "LTR", c: [480, 780], g: 18 },
+    ]},
+    "Formwork & Scaffolding": { hsn: "441239", items: [
+      { n: "Plywood Formwork 18mm 8x4", u: "NOS", c: [1350, 1700], g: 18 },
+      { n: "Plywood Formwork 12mm 8x4", u: "NOS", c: [950, 1300], g: 18 },
+      { n: "H-Frame Scaffolding Set", u: "SET", c: [2400, 3600], g: 18 },
+      { n: "Cuplock Standard 3m", u: "NOS", c: [1200, 1800], g: 18 },
+      { n: "Cuplock Ledger 1.2m", u: "NOS", c: [480, 750], g: 18 },
+      { n: "Acro Span 2.4m Adjustable", u: "NOS", c: [1400, 2200], g: 18 },
+      { n: "Prop Jack 2m Adjustable", u: "NOS", c: [550, 900], g: 18 },
+      { n: "Base Jack 38mm", u: "NOS", c: [320, 520], g: 18 },
+      { n: "U-Head Jack 38mm", u: "NOS", c: [380, 620], g: 18 },
+      { n: "Steel Shuttering Plate 3x2", u: "NOS", c: [1100, 1700], g: 18 },
+    ]},
+    "Safety & Consumables": { hsn: "650610", items: [
+      { n: "Safety Helmet (ISI Marked)", u: "NOS", c: [150, 260], g: 18 },
+      { n: "Safety Shoes Steel Toe", u: "NOS", c: [450, 900], g: 18 },
+      { n: "Hi-Vis Reflective Vest", u: "NOS", c: [80, 160], g: 18 },
+      { n: "Industrial Gloves (pair)", u: "NOS", c: [30, 80], g: 18 },
+      { n: "Gumboot PVC", u: "NOS", c: [260, 480], g: 18 },
+      { n: "Dust Mask FFP2 (pack of 10)", u: "NOS", c: [180, 350], g: 18 },
+      { n: "Safety Goggles Clear", u: "NOS", c: [90, 200], g: 18 },
+      { n: "Barricading Tape Roll 100m", u: "NOS", c: [120, 240], g: 18 },
+      { n: "First Aid Kit (Site)", u: "NOS", c: [650, 1200], g: 18 },
+      { n: "Fire Extinguisher ABC 6kg", u: "NOS", c: [1400, 2200], g: 18 },
+    ]},
+    "Adhesives & Sealants": { hsn: "321490", items: [
+      { n: "Tile Adhesive Type 1 (20kg)", u: "BAG", c: [320, 480], g: 18 },
+      { n: "Tile Adhesive Type 2 (20kg)", u: "BAG", c: [450, 650], g: 18 },
+      { n: "Epoxy Tile Grout (1kg)", u: "NOS", c: [420, 650], g: 18 },
+      { n: "Silicone Sealant GP (280ml)", u: "NOS", c: [140, 260], g: 18 },
+      { n: "PU Sealant (600ml sausage)", u: "NOS", c: [380, 580], g: 18 },
+      { n: "Concrete Bonding Agent (5L)", u: "NOS", c: [650, 1100], g: 18 },
+      { n: "Anchor Fastener M10 (pack of 50)", u: "NOS", c: [480, 800], g: 18 },
+      { n: "Thread Seal Tape (pack of 10)", u: "NOS", c: [80, 160], g: 18 },
+    ]},
+    "Doors & Windows": { hsn: "441820", items: [
+      { n: "Flush Door 7ft x 3ft (30mm)", u: "NOS", c: [3200, 5200], g: 18 },
+      { n: "Teak Wood Door Frame", u: "NOS", c: [2800, 5500], g: 18 },
+      { n: "UPVC Window 4x4 Sliding", u: "NOS", c: [6500, 12000], g: 18 },
+      { n: "Aluminium Sliding Window 4x3", u: "NOS", c: [4800, 8500], g: 18 },
+      { n: "Mortise Lock Set (Brass)", u: "NOS", c: [800, 1800], g: 18 },
+      { n: "Hydraulic Door Closer", u: "NOS", c: [650, 1400], g: 18 },
+      { n: "Tower Bolt 8 inch SS", u: "NOS", c: [60, 140], g: 18 },
+      { n: "SS Butt Hinges 4 inch (pair)", u: "NOS", c: [120, 280], g: 18 },
+    ]},
+    "Flooring & Tiling": { hsn: "690721", items: [
+      { n: "Vitrified Tile 600x600 (box)", u: "NOS", c: [550, 950], g: 18 },
+      { n: "Vitrified Tile 800x800 (box)", u: "NOS", c: [950, 1600], g: 18 },
+      { n: "Ceramic Wall Tile 300x600 (box)", u: "NOS", c: [420, 700], g: 18 },
+      { n: "Anti-Skid Floor Tile 300x300 (box)", u: "NOS", c: [380, 620], g: 18 },
+      { n: "Granite Slab 18mm (per sqft)", u: "SQM", c: [1200, 2600], g: 18 },
+      { n: "Kota Stone Slab (per sqft)", u: "SQM", c: [350, 700], g: 18 },
+      { n: "Tile Spacer 3mm (pack of 500)", u: "NOS", c: [120, 240], g: 18 },
+      { n: "SS Tile Trim / Beading", u: "MTR", c: [90, 220], g: 18 },
+    ]},
+    "Hardware & Fittings": { hsn: "731700", items: [
+      { n: "MS Wire Nails Assorted (kg)", u: "KG", c: [75, 120], g: 18 },
+      { n: "Self-Tapping Screw Pack (100)", u: "NOS", c: [90, 220], g: 18 },
+      { n: "Anchor Bolt M12 x 100", u: "NOS", c: [18, 45], g: 18 },
+      { n: "GI Wire / Binding Wire (kg)", u: "KG", c: [70, 100], g: 18 },
+      { n: "Shuttering Clamp / Clip", u: "NOS", c: [15, 40], g: 18 },
+      { n: "Rebar Coupler 16mm", u: "NOS", c: [45, 90], g: 18 },
+      { n: "PVC Cover Block 40mm (pack of 100)", u: "NOS", c: [160, 320], g: 18 },
+      { n: "Jubilee Clamp 4 inch", u: "NOS", c: [25, 60], g: 18 },
+      { n: "MS Channel Sleeper 3m", u: "NOS", c: [650, 1100], g: 18 },
+    ]},
+    "Roofing & Cladding": { hsn: "721041", items: [
+      { n: "GI Roofing Sheet 0.47mm", u: "SQM", c: [380, 650], g: 18 },
+      { n: "Polycarbonate Sheet 2mm", u: "SQM", c: [550, 950], g: 18 },
+      { n: "ACP Sheet 4mm", u: "SQM", c: [900, 1800], g: 18 },
+      { n: "Ridge Cap GI 600mm", u: "NOS", c: [140, 300], g: 18 },
+      { n: "Roof Flashing Roll 6m", u: "NOS", c: [450, 900], g: 18 },
+      { n: "Bubble Insulation Roll 1.2x40m", u: "NOS", c: [2800, 4500], g: 18 },
+      { n: "Self-Drilling Roofing Screw (pack of 100)", u: "NOS", c: [180, 380], g: 18 },
+    ]},
+    "Waterproofing": { hsn: "382440", items: [
+      { n: "Cementitious WP Coating (20kg)", u: "BAG", c: [1100, 1800], g: 18 },
+      { n: "APP Bitumen Membrane 3mm (1x10m)", u: "NOS", c: [1600, 2800], g: 18 },
+      { n: "WP Integral Admix (5L)", u: "NOS", c: [550, 950], g: 18 },
+      { n: "Crystalline WP Slurry (25kg)", u: "BAG", c: [2100, 3400], g: 18 },
+      { n: "PU Injection Grout (10L)", u: "NOS", c: [2400, 4200], g: 18 },
+      { n: "Acrylic WP Primer (4L)", u: "NOS", c: [800, 1400], g: 18 },
+      { n: "Bitumen Primer (20L)", u: "NOS", c: [1400, 2200], g: 18 },
+    ]},
+    "Welding & Gas": { hsn: "831110", items: [
+      { n: "Welding Electrode E6013 3.15mm (20kg box)", u: "NOS", c: [1400, 2100], g: 18 },
+      { n: "Cutting Disc 4 inch (pack of 25)", u: "NOS", c: [450, 800], g: 18 },
+      { n: "Grinding Wheel 4 inch (pack of 25)", u: "NOS", c: [500, 900], g: 18 },
+      { n: "DA Gas Cylinder Refill", u: "NOS", c: [1100, 1800], g: 18 },
+      { n: "Oxygen Cylinder Refill", u: "NOS", c: [900, 1500], g: 18 },
+      { n: "Welding Cable 35 sqmm", u: "MTR", c: [140, 260], g: 18 },
+      { n: "Electrode Holder 600A", u: "NOS", c: [280, 550], g: 18 },
+      { n: "Chipping Hammer", u: "NOS", c: [140, 300], g: 18 },
+    ]},
+  };
+  const itemVariants = ["Premium", "Contractor Grade", "Economy", "ISI Marked", "Heavy Duty", "Site Grade", "Bulk Pack", "Grade B"];
+  const catItemCycle = new Map<string, number>();
   const newMats: Record<string, unknown>[] = [];
   for (let i = 1; i <= 576; i++) {
-    const [catName, catId] = matCatEntries[randInt(0, matCatEntries.length - 1)];
+    const catName = pick(Object.keys(CATEGORY_ITEMS));
+    const cat = CATEGORY_ITEMS[catName];
+    const cycle = catItemCycle.get(catName) ?? 0;
+    const item = cat.items[(cycle) % cat.items.length];
+    const reuse = Math.floor(cycle / cat.items.length);
+    catItemCycle.set(catName, cycle + 1);
+    const minStock = randInt(20, 300);
+    const reorderPoint = minStock * randInt(2, 4);
     newMats.push({
       code: `GEN-${String(i).padStart(4, "0")}`,
-      name: `${catName} Item ${i}`,
+      name: reuse === 0 ? item.n : `${item.n} — ${itemVariants[reuse % itemVariants.length]}`,
       companyId: company.id,
-      categoryId: catId,
-      unit: pick(["KG", "NOS", "MTR", "BAG", "CFT", "SQM", "LTR", "SET"]),
-      standardCost: randInt(20, 5000),
-      gstRate: pick([5, 12, 18, 28]),
-      minStock: randInt(10, 5000),
-      reorderPoint: randInt(50, 10000),
-      economicOrderQty: randInt(100, 20000),
-      hsnCode: String(randInt(10000000, 99999999)),
+      categoryId: catMap[catName],
+      unit: item.u,
+      standardCost: randInt(item.c[0], item.c[1]),
+      gstRate: item.g,
+      minStock,
+      reorderPoint,
+      economicOrderQty: reorderPoint * randInt(2, 5),
+      hsnCode: `${cat.hsn}${String(randInt(0, 99)).padStart(2, "0")}`,
     });
   }
   const newMatRows = await bulkEnsure("material", "code", newMats);
@@ -3822,9 +4015,15 @@ async function main() {
   // ── MB6. Built units (~540 more for ~600 total) ──────────────
   console.log("  MB6: Built units (540+)…");
   const newUnits: BuiltUnitCreateManyInput[] = [];
+  const usedUnitPrefixes = new Set<string>();
   for (const [projName, projId] of Object.entries(newProjMap)) {
     const phaseId = newPhaseMap[`${projName}:Phase 1`];
     const unitCount = randInt(4, 12);
+    // Project-derived prefix ("Greenfield Residency" → "GR") so unit numbers
+    // read like real flat numbers instead of every project repeating U-001..
+    let prefix = projName.split(/\s+/).map((w) => w[0]).join("").toUpperCase().slice(0, 3);
+    while (usedUnitPrefixes.has(prefix)) prefix = `${prefix.slice(0, 2)}${String.fromCharCode(65 + randInt(0, 25))}`;
+    usedUnitPrefixes.add(prefix);
     for (let ui = 1; ui <= unitCount; ui++) {
       const type = pick(unitTypes) as string;
       const floor = type === "SHOP" ? 0 : randInt(1, 12);
@@ -3833,7 +4032,7 @@ async function main() {
       const valuation = area * randInt(8000, 20000);
       newUnits.push({
         projectId: projId, phaseId, unitType: type,
-        unitNumber: `U-${String(ui).padStart(3, "0")}`, floor, area, areaUnit: "SQFT",
+        unitNumber: `${prefix}-${String(ui).padStart(2, "0")}`, floor, area, areaUnit: "SQFT",
         status, productionCost: 0,
         askingPrice: status === "SOLD" ? null : Math.round(valuation / 100000) * 100000,
         currentValuation: valuation,
@@ -3877,7 +4076,10 @@ async function main() {
       const po = await createPurchaseOrder({
         supplierId: supplierMap[suppName], procurementScope: scope as any,
         companyId: company.id, projectId, destinationLocationId: destLoc,
-        expectedDate: randDate(new Date("2024-01-01"), new Date("2024-12-01")),
+        // Expected dates are relative to NOW (PO createdAt is today): mostly
+        // upcoming deliveries, a few up to 10 days overdue — a uniform 2024
+        // random date made every seeded PO look a year+ overdue.
+        expectedDate: new Date(Date.now() + randInt(-10, 45) * 86_400_000),
         notes: `Mega bulk PO ${poi + 1}`, lines,
       });
       const status = pick(poStatuses);
@@ -4257,6 +4459,27 @@ async function main() {
   const costedProjectIds = await prisma.projectCost.findMany({ select: { projectId: true }, distinct: ["projectId"] });
   for (const { projectId } of costedProjectIds) {
     await prisma.$transaction((tx) => reallocateProjectCosts(tx, projectId, U.owner));
+  }
+
+  // ── Notification flood cleanup ──────────────────────────────
+  // Every approve/submit/receive above fires in-app notifications — thousands
+  // of unread rows that bury the bell under "99+" for every seeded user.
+  // Keep a realistic tail of ~10 unread per user; mark the rest read.
+  const unreadByUser = await prisma.inAppNotification.groupBy({
+    by: ["userId"],
+    where: { isRead: false },
+  });
+  for (const { userId } of unreadByUser) {
+    const keep = await prisma.inAppNotification.findMany({
+      where: { userId, isRead: false },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+      select: { id: true },
+    });
+    await prisma.inAppNotification.updateMany({
+      where: { userId, isRead: false, id: { notIn: keep.map((k) => k.id) } },
+      data: { isRead: true, readAt: new Date() },
+    });
   }
 
   // ── Summary ─────────────────────────────────────────────────

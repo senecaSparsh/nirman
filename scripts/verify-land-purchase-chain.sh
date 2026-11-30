@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+[ "${VERIFY_WRITES_SRG_GL:-0}" = "1" ] || { echo "refusing: this script writes fake transactions into the dev database that holds SRG REALCON books. Set VERIFY_WRITES_SRG_GL=1 only on a scratch database." >&2; exit 2; }
 # Land purchase chain verification:
 #   BOOKED purchase ₹1L with ₹10k token (UPI) → parcel created,
 #     Dr 1700 = 100000 / Cr 1000 = 10000 / Cr 2000 = 90000

@@ -80,6 +80,11 @@ export function gstin(value: string): string | undefined {
   if (gstinCheckDigit(value.slice(0, 14)) !== value[14]) return "Invalid GSTIN — check digit mismatch";
 }
 
+export function pan(value: string): string | undefined {
+  if (!value) return;
+  if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(value)) return "PAN must be 5 letters + 4 digits + 1 letter (e.g. ABCDE1234F)";
+}
+
 export function validateForm<T>(values: T, rules: Partial<Record<keyof T, (value: T[keyof T], allValues: T) => string | undefined>>): ValidationErrors<T> {
   const errors: ValidationErrors<T> = {};
   for (const key in rules) {

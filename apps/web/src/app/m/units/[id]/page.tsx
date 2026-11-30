@@ -60,7 +60,7 @@ export default function MobileUnitDetailPage({
         }
 
         const canSell = perms.includes(PERM.SALE_CREATE);
-        const isSellable = unit.status === "AVAILABLE";
+        const isSellable = unit.status === "AVAILABLE" && unit.saleId == null;
 
         const askingPrice = unit.askingPrice ? toNum(unit.askingPrice) : null;
         const productionCost = toNum(unit.productionCost);

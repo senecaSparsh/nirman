@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+[ "${VERIFY_WRITES_SRG_GL:-0}" = "1" ] || { echo "refusing: this script writes fake transactions into the dev database that holds SRG REALCON books. Set VERIFY_WRITES_SRG_GL=1 only on a scratch database." >&2; exit 2; }
 # Sales receivable-chain verification — deposit/payment stage gates, cheque
 # clearing semantics (uncleared cheques don't move paymentStatus), duplicate
 # bank-reference guard, over-payment guard, and the GL entry per payment.

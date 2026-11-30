@@ -115,6 +115,19 @@ async function consumeRequisitionAllocation(
   }
 }
 
+async function assertNoRecentDuplicateIssue(
+  tx: Prisma.TransactionClient,
+  where: Prisma.MaterialIssueWhereInput,
+) {
+  const dupe = await tx.materialIssue.findFirst({
+    where: { ...where, cancelledAt: null, issueDate: { gte: new Date(Date.now() - 15_000) } },
+    select: { issueNumber: true },
+  });
+  if (dupe) {
+    throw new ServiceError(`An identical issue (${dupe.issueNumber ?? "just recorded"}) was recorded moments ago — if this is a genuinely separate issue, wait a few seconds and retry.`);
+  }
+}
+
 export async function issueMaterialsToProject(input: IssueMaterialsInput) {
   let projectCompanyId = "";
   let projectName = "";
@@ -214,6 +227,8 @@ export async function issueMaterialsToProject(input: IssueMaterialsInput) {
       // Consume the authorization — qty caps at what the requisition approved.
       await consumeRequisitionAllocation(tx, req.id, input.lines);
     }
+
+    await assertNoRecentDuplicateIssue(tx, { projectId: input.projectId, fromLocationId: input.fromLocationId, issuedById: input.issuedById ?? null, totalCost });
 
     // Create MaterialIssue + lines (audit record)
     const roundOff = input.roundOff ? new Decimal(input.roundOff) : new Decimal(0);
@@ -693,6 +708,8 @@ export async function issueMaterialsToDepartment(input: IssueToDepartmentInput) 
       }
       await consumeRequisitionAllocation(tx, req.id, input.lines);
     }
+
+    await assertNoRecentDuplicateIssue(tx, { departmentId: input.departmentId, fromLocationId: input.fromLocationId, issuedById: input.issuedById ?? null, totalCost });
 
     // Create MaterialIssue + lines (audit record) — department target
     const materialIssue = await tx.materialIssue.create({

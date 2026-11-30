@@ -999,11 +999,11 @@ const EVENT_MESSAGES: Partial<
   [NotificationEventType.PO_CREATED]: ({ s, money }) =>
     `PO ${s("poNumber")} created${money("total") ? ` for ${money("total")}` : ""} — needs approval.`,
   [NotificationEventType.PO_APPROVED]: ({ s, money }) =>
-    `PO ${s("poNumber")} approved${money("total") ? ` (${money("total")})` : ""} — ready to order.`,
+    `PO ${s("poNumber")} approved${money("total") ? ` (${money("total")})` : ""}.`,
   [NotificationEventType.PO_REJECTED]: ({ s }) =>
     `PO ${s("poNumber")} rejected${s("reason") ? `: ${s("reason")}` : ""}.`,
   [NotificationEventType.PO_ORDERED]: ({ s }) =>
-    `PO ${s("poNumber")} sent to supplier.`,
+    `PO ${s("poNumber")} marked as ordered.`,
   [NotificationEventType.GOODS_RECEIVED]: ({ s }) =>
     `Goods received${s("poNumber") ? ` against PO ${s("poNumber")}` : ""}${s("grnNumber") ? ` (GRN ${s("grnNumber")})` : ""}.`,
   [NotificationEventType.SUPPLIER_PAYMENT_DUE]: ({ s, money }) =>
@@ -1043,7 +1043,7 @@ const EVENT_MESSAGES: Partial<
   [NotificationEventType.STOCK_TRANSFER_STALE]: ({ s, money }) =>
     `${s("entityName") || "Transfer"} of ${money("amount")} has been in transit over 48h — stock unaccounted. Confirm receipt or return.`,
   [NotificationEventType.STOCK_TRANSFER_CREATED]: ({ s }) =>
-    `Stock transfer ${s("transferNumber")} created${s("fromName") && s("toName") ? ` — ${s("fromName")} → ${s("toName")}` : ""}.`,
+    `Stock transfer${s("transferNumber") ? ` ${s("transferNumber")}` : ""} created${s("fromName") && s("toName") ? ` — ${s("fromName")} → ${s("toName")}` : ""}.`,
   [NotificationEventType.STOCK_ISSUE_CREATED]: ({ s }) =>
     `Material issue ${s("issueNumber")}${s("projectName") ? ` to ${s("projectName")}` : ""} — stock went out.`,
   [NotificationEventType.MATERIAL_OVER_ISSUE]: ({ s }) =>

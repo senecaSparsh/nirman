@@ -8,6 +8,8 @@ import type { LeadRow } from "@/lib/types";
 import { MobileSalesHub } from "./MobileSalesHub";
 import { SalesInteractive } from "./sales-interactive";
 import { DepartmentActivityFeed } from "@/components/department-activity-feed";
+import { NextActionCardView } from "@/components/mobile/v2/guidance";
+import { listNextDefs } from "@/lib/flow-map";
 
 /**
  * /m/sales — Sales Collection page.
@@ -25,8 +27,8 @@ import { DepartmentActivityFeed } from "@/components/department-activity-feed";
  */
 export default function MobileSalesPage() {
   return (
-    <MobileListPage perm={PERM.SALES_VIEW} scopeAware what="sales" permission="sales.view">
-      {async ({ company, perms }) => {
+    <MobileListPage perm={PERM.SALES_VIEW} managePerm={PERM.SALES_MANAGE} scopeAware what="sales" permission="sales.view">
+      {async ({ company, perms, canManage }) => {
         const currentUser = await getCurrentUser();
         const actions = await getActionPermissions();
         const canCreateSale = actions?.canCreateMaterialSale ?? perms.includes(PERM.SALES_MANAGE);
@@ -55,7 +57,7 @@ export default function MobileSalesPage() {
             orderBy: { name: "asc" },
             select: { id: true, name: true }}),
           prisma.builtUnit.findMany({
-            where: {...await scopeWhere("BuiltUnit"),  deletedAt: null, status: { in: ["AVAILABLE", "HOLD"] }, project: { companyId: company.id, deletedAt: null } },
+            where: {...await scopeWhere("BuiltUnit"),  deletedAt: null, status: { in: ["AVAILABLE", "HOLD"] }, saleId: null, project: { companyId: company.id, deletedAt: null } },
             orderBy: [{ project: { name: "asc" } }, { unitNumber: "asc" }],
             take: 100,
             select: { id: true, unitNumber: true, unitType: true, projectId: true, project: { select: { name: true } } }}),
@@ -131,10 +133,20 @@ export default function MobileSalesPage() {
         const outstandingCount = items.filter((x) => x.balance > 0).length;
         const settledCount = items.filter((x) => x.balance <= 0).length;
         const collectionPct = totalValue > 0 ? Math.round((totalCollected / totalValue) * 100) : 0;
+        const listNext = listNextDefs("assetSale")[0];
 
         return (
           <>
             <DepartmentActivityFeed department="sales" />
+            {listNext && canManage && outstandingCount > 0 ? (
+              <NextActionCardView
+                label={listNext.label(outstandingCount)}
+                actionVerb="Show"
+                reason={listNext.reason}
+                tone="signal"
+                href="/m/sales?tab=collections"
+              />
+            ) : null}
             {/* ── Quick actions — persona-aware, editable (same shared
                 bar as site/hr/accounts/inventory). Lands the product
                 tour's step 1 for the sales persona. ── */}
@@ -152,7 +164,7 @@ export default function MobileSalesPage() {
               projectName: unit.project.name,
               label: `Unit ${unit.unitNumber} · ${unit.unitType.replaceAll("_", " ")}`}))}
             assignees={salesMembers.map((membership) => membership.user)}
-            canManage={perms.includes(PERM.SALES_MANAGE)}
+            canManage={canManage}
             canCreate={canCreateSale}
             currentUserId={currentUser?.id ?? null}
           />

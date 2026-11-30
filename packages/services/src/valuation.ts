@@ -555,7 +555,7 @@ export async function getCompanyPortfolioSummary(
         },
         builtUnits: {
           where: { deletedAt: null },
-          select: { status: true },
+          select: { status: true, saleId: true },
         },
       },
       orderBy: { name: "asc" },
@@ -585,8 +585,11 @@ export async function getCompanyPortfolioSummary(
     // yet, show 0% (not -100%) to avoid alarming/meaningless negative margins.
     const marginPct = revenue.gt(0) ? profit.div(revenue).times(100) : new Decimal(0);
     const soldUnits = p.builtUnits.filter((u) => u.status === "SOLD").length;
+    // AVAILABLE/HOLD but locked to an in-flight sale (saleId set, deposit not
+    // yet taken) is not sellable — exclude it so this matches the sell wizard
+    // and every other "available units" surface.
     const availableUnits = p.builtUnits.filter(
-      (u) => u.status === "AVAILABLE" || u.status === "HOLD",
+      (u) => (u.status === "AVAILABLE" || u.status === "HOLD") && u.saleId == null,
     ).length;
     return {
       id: p.id,

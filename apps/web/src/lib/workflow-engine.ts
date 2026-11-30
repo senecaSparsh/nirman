@@ -20,7 +20,7 @@
 import { prisma } from "@nirman/db";
 import type { Prisma, ProjectCostType } from "@nirman/db";
 import { lowStockAlerts } from "@nirman/services";
-import { generateAutoRequisition } from "@nirman/services";
+import { generateAutoRequisition, createTask, addProjectCost, createExpense } from "@nirman/services";
 
 export interface WorkflowStep {
   id: string;
@@ -573,14 +573,19 @@ async function executeStep(step: WorkflowStep, tenantCompanyId: string | null): 
           if (duplicate) {
             return { stepId: step.id, status: "success", message: `Task "${title}" already open (id: ${duplicate.id}) — skipped` };
           }
-          const task = await prisma.task.create({
-            data: {
-              title,
-              assignedToId,
-              instructions: cfg.instructions ? String(cfg.instructions) : null,
-              priority: String(cfg.priority ?? "medium"),
-              dueDate: cfg.dueDate ? new Date(String(cfg.dueDate)) : null,
-            },
+          // Route through the service — the raw create skipped the task
+          // activity feed, audit row, and the assignee notification.
+          const taskCompanyId = tenantCompanyId ?? String(cfg.companyId ?? "");
+          if (!taskCompanyId) {
+            return { stepId: step.id, status: "failed", message: "create_record task requires a company context" };
+          }
+          const task = await createTask({
+            title,
+            assignedToId,
+            instructions: cfg.instructions ? String(cfg.instructions) : undefined,
+            priority: String(cfg.priority ?? "medium"),
+            dueDate: cfg.dueDate ? new Date(String(cfg.dueDate)) : null,
+            companyId: taskCompanyId,
           });
           return { stepId: step.id, status: "success", message: `Created task "${title}" (id: ${task.id})` };
         }
@@ -606,14 +611,15 @@ async function executeStep(step: WorkflowStep, tenantCompanyId: string | null): 
           ) {
             return { stepId: step.id, status: "failed", message: "Project not found in this company" };
           }
-          const cost = await prisma.projectCost.create({
-            data: {
-              projectId,
-              amount,
-              costType,
-              notes,
-              vendor: cfg.vendor ? String(cfg.vendor) : null,
-            },
+          // Route through the service — the raw create skipped the WIP GL leg,
+          // costPerSqft reallocation, and the audit row.
+          const cost = await addProjectCost({
+            projectId,
+            companyId: tenantCompanyId ?? String(cfg.companyId ?? ""),
+            costType,
+            amount,
+            vendor: cfg.vendor ? String(cfg.vendor) : undefined,
+            notes: notes ?? undefined,
           });
           return { stepId: step.id, status: "success", message: `Added project cost (id: ${cost.id})` };
         }
@@ -627,14 +633,13 @@ async function executeStep(step: WorkflowStep, tenantCompanyId: string | null): 
           if (!companyId || !amount) {
             return { stepId: step.id, status: "failed", message: "create_record expense requires companyId and amount" };
           }
-          const expense = await prisma.expense.create({
-            data: {
-              companyId,
-              amount,
-              category: String(cfg.category ?? "general"),
-              notes,
-              date: new Date(),
-            },
+          // Route through the service — the raw create skipped validation
+          // (FK tenancy checks, money bounds) and the audit row.
+          const expense = await createExpense({
+            companyId,
+            category: String(cfg.category ?? "general"),
+            amount,
+            notes,
           });
           return { stepId: step.id, status: "success", message: `Created expense (id: ${expense.id})` };
         }

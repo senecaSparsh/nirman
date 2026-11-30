@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+[ "${VERIFY_WRITES_SRG_GL:-0}" = "1" ] || { echo "refusing: this script writes fake transactions into the dev database that holds SRG REALCON books. Set VERIFY_WRITES_SRG_GL=1 only on a scratch database." >&2; exit 2; }
 # Material-issue → GL/WIP chain verification — exercises the REAL postings
 # end-to-end at movement + journal + unit-cost level:
 #   direct project issue → stock −qty at MAC, Dr WIP(1500)/Cr Inventory(1300)

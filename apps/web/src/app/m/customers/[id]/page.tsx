@@ -104,6 +104,7 @@ export default function MobileCustomerDetailPage({
           phone: customer.phone,
           email: customer.email,
           gstin: customer.gstin,
+          pan: customer.pan,
           address: customer.address,
           createdAt: customer.createdAt.toISOString(),
           version: customer.version,

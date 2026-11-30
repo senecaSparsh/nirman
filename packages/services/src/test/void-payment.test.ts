@@ -92,7 +92,9 @@ describe("voidAssetSalePayment", () => {
       companyId: company.id,
       customerId: customer.id,
       salePrice: new Decimal(5000000),
+      atsNo: "REG/ATS/VOID-101",
       atsDate: new Date().toISOString(),
+      atsDocumentUrl: "https://x/ats-void-101.pdf",
     });
 
     await recordDeposit({
@@ -205,7 +207,9 @@ describe("capitalization catch-up on sale", () => {
       companyId: fixture.company.id,
       customerId: customer.id,
       salePrice: new Decimal(5000000),
+      atsNo: "REG/ATS/VOID-102",
       atsDate: new Date().toISOString(),
+      atsDocumentUrl: "https://x/ats-void-102.pdf",
     });
     await recordDeposit({ saleId: sale.id, depositAmount: new Decimal(4950000), paymentMode: "BANK", userId: fixture.user.id });
     await completeSale({

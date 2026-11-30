@@ -18,7 +18,9 @@
 # MUTATES the DB — dev/staging only. Never run against production.
 
 set -u
+if [ "${REPAIR_APPLY:-0}" != "1" ]; then echo "repair-books-dev.sh writes to the database (fixture deletes, stock-cache rebuild, supplier balance, opening journal entries). Set REPAIR_APPLY=1 to run it. Nothing was changed."; exit 2; fi
 DB="${DATABASE_NAME:-nirman_inventory}"
+[ "$DB" = "nirman_inventory" ] && { echo "refusing: this script deletes posted journal entries and stock movements. Run it only against a scratch copy: DATABASE_NAME=<scratch>" >&2; exit 2; }
 P() { psql -h localhost -d "$DB" -tAc "$1"; }
 PX() { psql -h localhost -d "$DB" -c "$1"; }
 
@@ -475,6 +477,7 @@ echo "═══ 3c. Fixture baseline GL reconcile (Dr/Cr 1300 ↔ 3000) ══�
 # an opening entry or the account goes net-credit. Post one marked JE per
 # company holding fixture movements for the exact residual gap; the
 # 'vfy-opening-stock' sourceId is exempted from §1 so the baseline persists.
+if [ "${REPAIR_PLUG_EQUITY:-0}" != "1" ]; then echo "  skipped: the equity plug is disabled. It posts the residual to Retained Earnings (3000) and hides the drift; set REPAIR_PLUG_EQUITY=1 only after an accountant signs off."; else
 for C in $(P "SELECT DISTINCT loc.\"companyId\" FROM \"StockMovement\" m JOIN \"StockLocation\" loc ON loc.id=coalesce(m.\"toLocationId\",m.\"fromLocationId\") WHERE m.\"refType\"='FIXTURE'"); do
   MAT=$(P "SELECT m.\"materialId\" FROM \"StockMovement\" m JOIN \"StockLocation\" loc ON loc.id=coalesce(m.\"toLocationId\",m.\"fromLocationId\") WHERE m.\"refType\"='FIXTURE' AND loc.\"companyId\"='$C' LIMIT 1")
   GAP=$(P "SELECT ((
@@ -505,6 +508,7 @@ for C in $(P "SELECT DISTINCT loc.\"companyId\" FROM \"StockMovement\" m JOIN \"
     echo "  $C: already reconciled (gap ${GAP:-0})"
   fi
 done
+fi
 
 if [ "${1:-}" = "--check" ]; then
   echo "═══ 4. /api/health/books ═══"

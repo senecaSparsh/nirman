@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+if (process.env.ALLOW_DEV_DB_WRITES !== "1") { console.error("refusing: this script writes to the dev database that holds SRG REALCON's books. Set ALLOW_DEV_DB_WRITES=1 only against a scratch database."); process.exit(2); }
 /**
  * chain-runner.mjs — drive the 6 documented SRG REALCON workflow chains
  * end-to-end as the real personas, on the prod build. Each step asserts the
@@ -17,21 +18,23 @@
 const BASE = process.env.BASE || "http://localhost:3200";
 
 const PEOPLE = {
-  OWNER: { ph: "7017988293", pw: "nirman123", n: "Vardaan" },
-  ADMIN: { ph: "9412230391", pw: "nirman123", n: "Sanjeev" },
-  PD:    { ph: "7302920202", pw: "nirman123", n: "Anurag" },
-  FH:    { ph: "7302920201", pw: "nirman123", n: "Manish" },
-  PM:    { ph: "9520002752", pw: "nirman123", n: "Raviraj" },
-  SM:    { ph: "7302920203", pw: "nirman123", n: "Mani" },
-  SE:    { ph: "7302920205", pw: "nirman123", n: "Yash" },
+  OWNER: { ph: process.env.PERSONA_VARDAAN_PHONE, pw: process.env.PERSONA_VARDAAN_PASSWORD, n: "Vardaan" },
+  ADMIN: { ph: process.env.PERSONA_SANJEEV_PHONE, pw: process.env.PERSONA_SANJEEV_PASSWORD, n: "Sanjeev" },
+  PD:    { ph: process.env.PERSONA_ANURAG_PHONE, pw: process.env.PERSONA_ANURAG_PASSWORD, n: "Anurag" },
+  FH:    { ph: process.env.PERSONA_MANISH_PHONE, pw: process.env.PERSONA_MANISH_PASSWORD, n: "Manish" },
+  PM:    { ph: process.env.PERSONA_RAVIRAJ_PHONE, pw: process.env.PERSONA_RAVIRAJ_PASSWORD, n: "Raviraj" },
+  SM:    { ph: process.env.PERSONA_MANI_PHONE, pw: process.env.PERSONA_MANI_PASSWORD, n: "Mani" },
+  SE:    { ph: process.env.PERSONA_YASH_PHONE, pw: process.env.PERSONA_YASH_PASSWORD, n: "Yash" },
 };
+
+if (Object.values(PEOPLE).some((p) => !p.ph || !p.pw)) { console.error("set PERSONA_<NAME>_PHONE and PERSONA_<NAME>_PASSWORD for all seven personas"); process.exit(2); }
 
 const jars = {}; // persona -> Map of cookies
 const sleep = (ms) => new Promise((s) => setTimeout(s, ms));
 let PASS = 0, FAIL = 0;
 const failures = [];
 
-async function signInAs(key, phone, pw = "nirman123") {
+async function signInAs(key, phone, pw) {
   jars[key] = new Map();
   for (let i = 0; i < 8; i++) {
     const res = await fetch(`${BASE}/api/auth/phone-password`, {

@@ -136,6 +136,7 @@ export const POST = apiHandler(async (req: NextRequest) => {
     // Tier-1 creators (OWNER/ADMIN) auto-complete both approval tiers — the
     // 2-tier DPR review exists to check a supervisor's report, but an owner's
     // own submission has no higher reviewer to defer to.
+    let autoApproveError: string | null = null;
     if (canWaiveSelfApproval(await getActingRole())) {
       try {
         await subAdminApproveDpr(dpr.id, user.id, undefined, await getActingRole());
@@ -151,11 +152,12 @@ export const POST = apiHandler(async (req: NextRequest) => {
       } catch (e) {
         // Non-fatal — the DPR is submitted; a manager can still approve it.
         console.warn("DPR auto-approve failed:", e);
+        autoApproveError = e instanceof Error ? e.message : "Auto-approve failed";
       }
     }
     revalidatePath("/dprs");
     revalidatePath("/m/dprs");
-    return json({ ok: true, id: dpr.id }, { status: 201 });
+    return json({ ok: true, id: dpr.id, autoApproveError }, { status: 201 });
   } catch (err: unknown) {
     return json({ error: (err instanceof Error ? err.message : "Failed to submit DPR") }, { status: 400 });
   }

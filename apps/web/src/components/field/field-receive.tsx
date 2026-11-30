@@ -237,6 +237,17 @@ export function FieldReceive({ purchaseOrders, initialPoId }: { purchaseOrders: 
     }[];
     if (overQtyMsg) return toast.error(overQtyMsg);
     if (lines.length === 0) return toast.error("Enter a quantity for at least one line");
+    // Same contract the API enforces — a receive with zero proof can't be
+    // audited. Catch it here so the op never enters the offline queue as a
+    // permanently-failed entry.
+    const hasProof =
+      gateEntryNumber.trim().length > 0 ||
+      challanNumber.trim().length > 0 ||
+      wbTicketNo.trim().length > 0 ||
+      photos.length > 0;
+    if (!hasProof) {
+      return toast.error("Add proof of delivery — gate entry no., challan no., kanta parchi no., or a photo");
+    }
 
     // Build confirmation summary
     const summary = lines.map((l) => {

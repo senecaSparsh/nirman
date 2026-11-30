@@ -12,6 +12,7 @@ import {
   materialCategorySchema,
   materialSchema,
   supplierSchema,
+  customerSchema,
   projectTypeSchema,
   projectStatusSchema,
 } from "./server";
@@ -166,6 +167,29 @@ describe("supplierSchema", () => {
       name: "",
     });
     expect(result.success).toBe(false);
+  });
+
+  it("normalizes a lowercase IFSC to uppercase before validating", () => {
+    const result = supplierSchema.safeParse({ name: "ABC Suppliers", bankIfsc: "hdfc0001234" });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.bankIfsc).toBe("HDFC0001234");
+  });
+
+  it("rejects a malformed IFSC", () => {
+    expect(supplierSchema.safeParse({ name: "ABC Suppliers", bankIfsc: "HDFC1234567" }).success).toBe(false);
+    expect(supplierSchema.safeParse({ name: "ABC Suppliers", bankIfsc: "HDF00001234" }).success).toBe(false);
+  });
+});
+
+describe("customerSchema", () => {
+  it("normalizes a lowercase PAN to uppercase before validating", () => {
+    const result = customerSchema.safeParse({ name: "Buyer", pan: "abcde1234f" });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.pan).toBe("ABCDE1234F");
+  });
+
+  it("rejects a malformed PAN", () => {
+    expect(customerSchema.safeParse({ name: "Buyer", pan: "ABCDE12345" }).success).toBe(false);
   });
 });
 

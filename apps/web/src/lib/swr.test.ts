@@ -47,7 +47,7 @@ describe("swrFetcher", () => {
     await expect(swrFetcher("/api/data")).rejects.toThrow("Bad request");
   });
 
-  it("falls back to HTTP status code when body has no error/message", async () => {
+  it("falls back to a generic message when body has no error/message", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({
@@ -56,10 +56,10 @@ describe("swrFetcher", () => {
         json: () => Promise.resolve({}),
       }),
     );
-    await expect(swrFetcher("/api/data")).rejects.toThrow("HTTP 500");
+    await expect(swrFetcher("/api/data")).rejects.toThrow("Something went wrong. Please try again.");
   });
 
-  it("falls back to HTTP status code when json parsing fails", async () => {
+  it("falls back to a generic message when json parsing fails", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({
@@ -68,7 +68,7 @@ describe("swrFetcher", () => {
         json: () => Promise.reject(new Error("parse error")),
       }),
     );
-    await expect(swrFetcher("/api/data")).rejects.toThrow("HTTP 502");
+    await expect(swrFetcher("/api/data")).rejects.toThrow("Something went wrong. Please try again.");
   });
 
   it("includes credentials in the fetch call", async () => {

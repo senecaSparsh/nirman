@@ -55,7 +55,9 @@ export type FlowId =
   | "hazard"
   | "safetyInspection"
   | "workOrder"
-  | "leave";
+  | "leave"
+  | "landPurchase"
+  | "assetSale";
 
 /** A node in a flow — a screen the user can be on. */
 export interface FlowNode {
@@ -186,7 +188,7 @@ const PROCUREMENT_FLOW: FlowDef = {
       label: "Issue to site",
       verb: "Issue",
       reason: "Stock is in the warehouse — issue it to the project when needed.",
-      action: { type: "navigate", href: "/m/stock-out?mode=issue" },
+      action: { type: "navigate", href: "/m/stock-out?mode=issue&from={destinationLocationId}&project={projectId}" },
       tone: "go",
     },
     {
@@ -202,7 +204,7 @@ const PROCUREMENT_FLOW: FlowDef = {
   listNext: {
     countStatuses: ["DRAFT"],
     label: (n) => `${n} draft PO${n !== 1 ? "s" : ""} awaiting approval`,
-    reason: "Approve drafts — the order is placed with the supplier automatically.",
+    reason: "Approve drafts — approval also marks the PO as ordered. The app doesn't contact the supplier.",
     filterChip: "DRAFT",
     perm: PERM.PO_APPROVE,
   },
@@ -249,6 +251,14 @@ const REQUISITION_FLOW: FlowDef = {
       reason: "Approved — gather ≥3 vendor quotes, then select a winner to auto-create the PO.",
       action: { type: "anchor", hash: "#quotes" },
       perm: PERM.PROCUREMENT_MANAGE,
+      tone: "signal",
+    },
+    {
+      when: "APPROVED",
+      label: "Quotes are being collected",
+      verb: "Track",
+      reason: "Approved — procurement is gathering vendor quotes. Watch progress here.",
+      action: { type: "anchor", hash: "#quotes" },
       tone: "signal",
     },
     {
@@ -1037,6 +1047,159 @@ const LEAVE_FLOW: FlowDef = {
 };
 
 // ─────────────────────────────────────────────────────────────────
+// LAND PURCHASE — Booked → BBA/ATS signed → Registered → Completed,
+// then parcels hold/partition/sell
+// ─────────────────────────────────────────────────────────────────
+
+const LAND_PURCHASE_FLOW: FlowDef = {
+  id: "landPurchase",
+  listHref: "/m/land",
+  listLead: "Land purchases — booked, agreement signed, registered, then completed. Parcels hold, partition or sell from the record.",
+  nodes: [
+    { status: "BOOKED", label: "Booked", detailHref: "/m/land/{id}" },
+    { status: "BBA_SIGNED", label: "BBA/ATS signed", detailHref: "/m/land/{id}" },
+    { status: "REGISTERED", label: "Registered", detailHref: "/m/land/{id}" },
+    { status: "COMPLETED", label: "Completed", detailHref: "/m/land/{id}" },
+    { status: "CANCELLED", label: "Cancelled", detailHref: "/m/land/{id}" },
+  ],
+  next: [
+    {
+      when: "BOOKED",
+      label: "Upload the BBA/ATS agreement",
+      verb: "Upload",
+      reason: "The land is booked — the signed agreement document moves it forward.",
+      action: { type: "anchor", hash: "#documents" },
+      perm: PERM.ASSETS_MANAGE,
+      tone: "signal",
+    },
+    {
+      when: "BOOKED",
+      label: "Booked — agreement pending",
+      verb: "View",
+      reason: "The agreement upload is pending — the documents section shows its status.",
+      action: { type: "anchor", hash: "#documents" },
+      tone: "signal",
+    },
+    {
+      when: "BBA_SIGNED",
+      label: "Upload the registry document",
+      verb: "Upload",
+      reason: "Agreement signed — uploading the registry deed completes the title transfer.",
+      action: { type: "anchor", hash: "#documents" },
+      perm: PERM.ASSETS_MANAGE,
+      tone: "signal",
+    },
+    {
+      when: "BBA_SIGNED",
+      label: "Awaiting registry document",
+      verb: "View",
+      reason: "Agreement signed — the registry deed upload is pending in the documents section.",
+      action: { type: "anchor", hash: "#documents" },
+      tone: "signal",
+    },
+    {
+      when: "REGISTERED",
+      label: "Record payment or mark complete",
+      verb: "Pay",
+      reason: "Title transferred — clear the remaining balance or mark the purchase complete.",
+      action: { type: "anchor", hash: "#payment" },
+      perm: PERM.ASSETS_MANAGE,
+      tone: "signal",
+    },
+    {
+      when: "COMPLETED",
+      label: "Manage parcels — partition or sell",
+      verb: "Parcels",
+      reason: "The land is fully owned — subdivide into plots or sell parcels from the list below.",
+      action: { type: "anchor", hash: "#parcels" },
+      perm: PERM.ASSETS_MANAGE,
+      tone: "signal",
+    },
+    {
+      when: "COMPLETED",
+      label: "Parcels are managed below",
+      verb: "View",
+      reason: "Fully owned — parcel partition and sales happen in the parcels list.",
+      action: { type: "anchor", hash: "#parcels" },
+      tone: "signal",
+    },
+  ],
+  listNext: {
+    countStatuses: ["BOOKED", "BBA_SIGNED"],
+    label: (n) => `${n} land purchase${n !== 1 ? "s" : ""} awaiting documents`,
+    reason: "Upload the agreement or registry deed to move each purchase forward.",
+    filterChip: "BOOKED",
+    perm: PERM.ASSETS_MANAGE,
+  },
+};
+
+// ASSET SALE — Pending → Deposit received → Completed (or cancelled)
+// ─────────────────────────────────────────────────────────────────
+
+const ASSET_SALE_FLOW: FlowDef = {
+  id: "assetSale",
+  listHref: "/m/sales",
+  listLead: "Sales — pending deals collect a deposit, then installments, then complete with a registry deed.",
+  nodes: [
+    { status: "PENDING", label: "Pending", detailHref: "/m/sales/{id}" },
+    { status: "DEPOSIT_RECEIVED", label: "Deposit received", detailHref: "/m/sales/{id}" },
+    { status: "COMPLETED", label: "Completed", detailHref: "/m/sales/{id}" },
+    { status: "CANCELLED", label: "Cancelled", detailHref: "/m/sales/{id}" },
+  ],
+  next: [
+    {
+      when: "PENDING",
+      label: "Record the deposit",
+      verb: "Deposit",
+      reason: "The deal is booked — the buyer's deposit activates it.",
+      action: { type: "anchor", hash: "#actions" },
+      perm: PERM.SALES_MANAGE,
+      tone: "signal",
+    },
+    {
+      when: "PENDING",
+      label: "Deposit pending",
+      verb: "View",
+      reason: "Booked — the deposit activates the sale. Documents live below.",
+      action: { type: "anchor", hash: "#documents" },
+      tone: "signal",
+    },
+    {
+      when: "DEPOSIT_RECEIVED",
+      label: "Collect an installment or complete",
+      verb: "Collect",
+      reason: "Deposit in — collect schedule installments or close out with the registry deed.",
+      action: { type: "anchor", hash: "#actions" },
+      perm: PERM.SALES_MANAGE,
+      tone: "signal",
+    },
+    {
+      when: "DEPOSIT_RECEIVED",
+      label: "Payments being collected",
+      verb: "View",
+      reason: "Deposit received — installments and documents are tracked below.",
+      action: { type: "anchor", hash: "#documents" },
+      tone: "signal",
+    },
+    {
+      when: "COMPLETED",
+      label: "Documents & receipts",
+      verb: "View",
+      reason: "Sale closed — registry deed and receipts live in the documents section.",
+      action: { type: "anchor", hash: "#documents" },
+      tone: "signal",
+    },
+  ],
+  listNext: {
+    countStatuses: ["PENDING", "DEPOSIT_RECEIVED"],
+    label: (n) => `${n} sale${n !== 1 ? "s" : ""} awaiting collection`,
+    reason: "Record the deposit or collect installments to move each deal forward.",
+    filterChip: "active",
+    perm: PERM.SALES_MANAGE,
+  },
+};
+
+// ─────────────────────────────────────────────────────────────────
 // REGISTRY + LOOKUP HELPERS
 // ─────────────────────────────────────────────────────────────────
 
@@ -1059,6 +1222,8 @@ export const FLOWS: Record<FlowId, FlowDef> = {
   safetyInspection: SAFETY_INSPECTION_FLOW,
   workOrder: WORK_ORDER_FLOW,
   leave: LEAVE_FLOW,
+  landPurchase: LAND_PURCHASE_FLOW,
+  assetSale: ASSET_SALE_FLOW,
 };
 
 /**
@@ -1070,6 +1235,7 @@ const ROUTE_TO_FLOW: Record<string, FlowId> = {
   "/m/procurement": "procurement",
   "/m/requisitions": "requisition",
   "/m/stock": "stockTransfer",
+  "/m/transfers": "stockTransfer",
   "/m/material-issues": "materialIssue",
   "/m/material-sales": "materialSale",
   "/m/dprs": "dpr",
@@ -1084,6 +1250,8 @@ const ROUTE_TO_FLOW: Record<string, FlowId> = {
   "/m/stock-counts": "stockCount",
   "/m/work-orders": "workOrder",
   "/m/hr/leaves": "leave",
+  "/m/land": "landPurchase",
+  "/m/sales": "assetSale",
 };
 
 export function flowForRoute(route: string): FlowDef | undefined {
@@ -1105,10 +1273,9 @@ export function nextActionFor(
 ): NextAction | undefined {
   const flow = FLOWS[flowId];
   if (!flow) return undefined;
-  const action = flow.next.find((a) => a.when === status.toUpperCase());
-  if (!action) return undefined;
-  if (action.perm && !can(action.perm)) return undefined;
-  return action;
+  return flow.next.find(
+    (a) => a.when === status.toUpperCase() && (!a.perm || can(a.perm)),
+  );
 }
 
 /**

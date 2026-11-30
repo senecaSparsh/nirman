@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+[ "${VERIFY_WRITES_SRG_GL:-0}" = "1" ] || { echo "refusing: this script writes fake transactions into the dev database that holds SRG REALCON books. Set VERIFY_WRITES_SRG_GL=1 only on a scratch database." >&2; exit 2; }
 # Land sale lifecycle — cancel with an uncleared cheque, completion, and the
 # Section 194-IA TDS (1% on property ≥ ₹50 lakh) that the buyer deducts.
 #

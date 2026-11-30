@@ -38,16 +38,21 @@ test.describe("Mobile smoke — all /m pages load (OWNER)", () => {
       const resp = await page.goto(entry.path, { waitUntil: "domcontentloaded", timeout: 120_000 });
       expect(resp?.status(), `HTTP status for ${entry.path}`).toBeLessThan(500);
       await expectNoCrash(page);
-      // Wait for either NoAccess (permission gate) or real content.
+      // Wait for either NoAccess (permission gate) or real content. `body`
+      // alone is no proof — the shell paints skeletons while the RSC stream
+      // is still flushing, so poll until body has text.
       const noAccess = page.getByText(/isn.t part of your role/i).first();
       const body = page.locator("body");
-      await Promise.race([
-        noAccess.waitFor({ state: "visible", timeout: 60_000 }),
-        body.waitFor({ state: "attached" }),
-      ]);
-      await page.waitForTimeout(500); // let content render
-      const hasNoAccess = await noAccess.isVisible().catch(() => false);
-      if (hasNoAccess) return; // NoAccess is a valid outcome (permission gate)
+      await expect
+        .poll(
+          async () => {
+            if (await noAccess.isVisible().catch(() => false)) return -1;
+            return (await body.innerText().catch(() => "")).trim().length;
+          },
+          { timeout: 60_000, message: `${entry.path} body should not be blank` },
+        )
+        .not.toBe(0);
+      if (await noAccess.isVisible().catch(() => false)) return; // NoAccess is a valid outcome (permission gate)
       const bodyText = (await body.innerText().catch(() => "")).trim();
       expect(bodyText.length, `${entry.path} body should not be blank`).toBeGreaterThan(0);
     });

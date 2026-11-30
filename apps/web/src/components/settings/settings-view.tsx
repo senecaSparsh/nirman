@@ -218,6 +218,49 @@ export function SettingsView({
   const [fyCloseDate, setFyCloseDate] = useState(defaultFyEnd);
   const [closingFy, setClosingFy] = useState(false);
   const [fyCloseResult, setFyCloseResult] = useState<string | null>(null);
+  const [periodOverrides, setPeriodOverrides] = useState<{ id: string; month: string; userId: string; reason: string; usedAt: string | null }[]>([]);
+  const [ovMonth, setOvMonth] = useState("");
+  const [ovReason, setOvReason] = useState("");
+  const [ovBusy, setOvBusy] = useState(false);
+  const [ovMsg, setOvMsg] = useState<string | null>(null);
+
+  async function loadPeriodOverrides() {
+    try {
+      const res = await fetch("/api/period-overrides");
+      if (res.ok) setPeriodOverrides(await res.json());
+    } catch { /* non-fatal */ }
+  }
+  useEffect(() => { if (canDoOwnerOnly(actorRole as Role)) void loadPeriodOverrides(); }, [actorRole]);
+
+  async function grantOverride() {
+    setOvBusy(true);
+    setOvMsg(null);
+    try {
+      const res = await fetch("/api/period-overrides", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "grant", month: ovMonth, reason: ovReason }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setOvMsg(data.error ?? "Grant failed"); return; }
+      setOvMsg(null);
+      setOvMonth("");
+      setOvReason("");
+      await loadPeriodOverrides();
+    } finally { setOvBusy(false); }
+  }
+
+  async function revokeOverride(id: string) {
+    setOvBusy(true);
+    try {
+      await fetch("/api/period-overrides", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "revoke", overrideId: id }),
+      });
+      await loadPeriodOverrides();
+    } finally { setOvBusy(false); }
+  }
 
   async function closeFy() {
     setClosingFy(true);
@@ -357,6 +400,10 @@ export function SettingsView({
 
   return (
     <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-subtle/50 px-4 py-3">
+        <p className="text-body text-muted-foreground">Starting out, or bringing in existing lists? Add items, suppliers and customers in one place.</p>
+        <Link href="/onboarding" className="text-body font-medium text-brand hover:underline">Set up company →</Link>
+      </div>
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
           <TabsTrigger value="company">
@@ -453,6 +500,30 @@ export function SettingsView({
                             </Button>
                           </div>
                           {fyCloseResult && <p className="text-[0.6875rem] text-muted-foreground">{fyCloseResult}</p>}
+                        </div>
+                      )}
+                      {canDoOwnerOnly(actorRole as Role) && (
+                        <div className="rounded-md border border-border p-2.5 space-y-2">
+                          <p className="text-[0.6875rem] font-medium text-foreground">One-time posting overrides</p>
+                          <p className="text-[0.6875rem] text-muted-foreground">
+                            Lets one user post a single entry into a locked month — consumed on use and logged with the reason. Only usable while the books are locked.
+                          </p>
+                          <div className="flex gap-2">
+                            <Input type="month" aria-label="Locked month" value={ovMonth} onChange={(e) => setOvMonth(e.target.value)} className="w-36" />
+                            <Input aria-label="Reason (required, audited)" placeholder="Reason — e.g. fix Nov supplier invoice" value={ovReason} onChange={(e) => setOvReason(e.target.value)} className="flex-1" />
+                            <Button type="button" variant="outline" size="sm" disabled={ovBusy || !ovMonth || !ovReason.trim()} onClick={grantOverride}>Grant</Button>
+                          </div>
+                          {ovMsg && <p className="text-[0.6875rem] text-destructive">{ovMsg}</p>}
+                          {periodOverrides.length > 0 && (
+                            <ul className="space-y-1">
+                              {periodOverrides.map((o) => (
+                                <li key={o.id} className="flex items-center gap-2 text-[0.6875rem] text-muted-foreground">
+                                  <span className="flex-1 truncate">{o.month.slice(0, 7)} — {o.reason}{o.usedAt ? " · used" : ""}</span>
+                                  {!o.usedAt && <Button type="button" variant="ghost" size="sm" className="h-6 px-2" disabled={ovBusy} onClick={() => revokeOverride(o.id)}>Revoke</Button>}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
                         </div>
                       )}
                     </div>

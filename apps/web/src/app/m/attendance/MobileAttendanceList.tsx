@@ -37,6 +37,7 @@ export type AttendanceListItem = {
   /** Traffic-light tier: RED = absent, YELLOW = present+DPR pending, GREEN = present+DPR approved */
   tier?: "RED" | "YELLOW" | "GREEN";
   dprApproved?: boolean;
+  pendingDprId?: string | null;
   checkIn: string | null;
   checkOut: string | null;
 };
@@ -210,6 +211,7 @@ export function MobileAttendanceList({
           {filtered.map((r) => (
             <MobileRow
               key={r.id}
+              href={r.tier === "YELLOW" && r.pendingDprId ? `/m/dprs/${r.pendingDprId}` : undefined}
               icon={CalendarCheck}
               title={r.employeeName ?? "Worker"}
               empId={r.employeeId}

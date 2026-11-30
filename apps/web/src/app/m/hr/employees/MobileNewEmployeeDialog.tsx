@@ -180,6 +180,10 @@ export function MobileNewEmployeeForm({
               { value: "4", label: "H4 — Supervisor" },
               { value: "5", label: "H5 — Skilled" },
               { value: "6", label: "H6 — Labor" },
+              { value: "7", label: "H7 — Helper" },
+              { value: "8", label: "H8 — Trainee" },
+              { value: "9", label: "H9 — Contract" },
+              { value: "10", label: "H10 — Daily Wage" },
             ]}
             placeholder="Unassigned"
           />

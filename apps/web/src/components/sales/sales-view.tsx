@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useUrlFilter } from "@/lib/use-url-filter";
+import { useConfirm } from "@/lib/use-confirm";
 import { toast } from "sonner";
 import { Plus, ShoppingCart, Users, Download, FileSpreadsheet, ChevronDown, ContactRound, FileText, Bell, LayoutGrid, Rows3, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ import { SaleDetailDialog } from "./sale-detail-dialog";
 import { BbaPipelineBoard } from "./bba-pipeline-board";
 import { CustomerFormDialog } from "./customer-form-dialog";
 import { SmsView, type SmsRow } from "@/components/sms/sms-view";
+import { isSaleInstallmentOverdue } from "@/lib/sale-dues";
 import { localDateISO, formatCurrency, formatDate } from "@/lib/utils";
 import { downloadCSV, downloadExcel } from "@/lib/export";
 import { useHydratedDate } from "@/lib/use-hydrated-date";
@@ -157,7 +159,7 @@ export function SalesView({
 /** Column definitions for the Sales DataTable — mirrors the visual
  *  language of the Procurement Orders table (mono numbers, StatusPill,
  *  inline progress bars) so the two hub pages read as one product. */
-function buildSaleColumns(now: Date | null): Column<AssetSaleRow>[] {
+function buildSaleColumns(today: string | null): Column<AssetSaleRow>[] {
   return [
   {
     key: "saleNumber",
@@ -206,10 +208,8 @@ function buildSaleColumns(now: Date | null): Column<AssetSaleRow>[] {
     sortable: true,
     render: (s) => {
       // Count overdue installments from the payment schedule
-      const overdueCount = now !== null
-        ? s.paymentSchedule?.items?.filter(
-            (item) => item.status !== "PAID" && item.dueDate && new Date(item.dueDate) < now,
-          ).length ?? 0
+      const overdueCount = today && s.status !== "CANCELLED"
+        ? s.paymentSchedule?.items?.filter((item) => isSaleInstallmentOverdue(item, today)).length ?? 0
         : 0;
       return (
         <div className="flex items-center gap-1.5">
@@ -345,8 +345,12 @@ function SalesTab({
   const [dateTo, setDateTo] = useUrlFilter<string>("to", "");
   const [formOpen, setFormOpen] = useState(Boolean(autoOpenNewSale));
   const [selected, setSelected] = useState<AssetSaleRow | null>(null);
+  const [confirm, confirmDialog] = useConfirm();
+  const [sendingReminders, setSendingReminders] = useState(false);
+  const reminderInFlight = useRef(false);
   const now = useHydratedDate();
-  const columns = useMemo(() => buildSaleColumns(now), [now]);
+  const today = now ? localDateISO(now) : null;
+  const columns = useMemo(() => buildSaleColumns(today), [today]);
 
   // Auto-open sale detail when navigated with ?sale={id}
   useEffect(() => {
@@ -360,14 +364,18 @@ function SalesTab({
     () => sales.filter((s) => {
       if (statusFilter && s.status !== statusFilter) return false;
       if (stageFilter && s.saleStage !== stageFilter) return false;
-      if (payFilter === "OUTSTANDING" ? s.paymentStatus === "PAID" : payFilter && s.paymentStatus !== payFilter) return false;
+      if (payFilter === "OVERDUE") {
+        if (s.status === "CANCELLED" || !s.paymentSchedule?.items?.some((item) => isSaleInstallmentOverdue(item, today))) return false;
+      } else if (payFilter === "OUTSTANDING" ? s.paymentStatus === "PAID" : payFilter && s.paymentStatus !== payFilter) {
+        return false;
+      }
       if (bbaFilter === "signed" && !s.bbaNo && !s.bbaDocumentUrl) return false;
       if (bbaFilter === "pending" && (s.bbaNo || s.bbaDocumentUrl)) return false;
       if (dateFrom && s.saleDate < dateFrom) return false;
       if (dateTo && s.saleDate > dateTo) return false;
       return true;
     }),
-    [sales, statusFilter, stageFilter, payFilter, bbaFilter, dateFrom, dateTo],
+    [sales, statusFilter, stageFilter, payFilter, bbaFilter, dateFrom, dateTo, today],
   );
 
   // ── View toggle — Board vs Table (shared between both branches) ──
@@ -414,31 +422,69 @@ function SalesTab({
     </div>
   );
 
+  async function handleSendReminders() {
+    if (reminderInFlight.current) return;
+    reminderInFlight.current = true;
+    setSendingReminders(true);
+    try {
+      const previewRes = await fetch("/api/sales/send-reminders");
+      const preview = await previewRes.json();
+      if (!previewRes.ok) throw new Error(preview.error ?? "Failed to load reminder preview");
+      const rent = preview.rentReminders;
+      const sale = preview.saleReminders;
+      const total = rent.count + sale.count;
+      if (total === 0) {
+        toast.info("Nothing to remind right now", {
+          description: "No overdue rent or due instalments are waiting on a reminder.",
+        });
+        return;
+      }
+      const ok = await confirm({
+        title: `Send ${total} customer reminder${total === 1 ? "" : "s"}?`,
+        description: (
+          <span className="block space-y-2">
+            <span className="block">Real WhatsApp/Email messages go out to customers:</span>
+            {rent.count > 0 && (
+              <span className="block">
+                • <strong>{rent.count} rent reminder{rent.count === 1 ? "" : "s"}</strong> — {formatCurrency(rent.totalAmount)} overdue
+                {rent.sample.length > 0 && ` (${rent.sample.map((s: { tenantName: string }) => s.tenantName).join(", ")}${rent.count > rent.sample.length ? ", …" : ""})`}
+              </span>
+            )}
+            {sale.count > 0 && (
+              <span className="block">
+                • <strong>{sale.count} instalment reminder{sale.count === 1 ? "" : "s"}</strong> — {formatCurrency(sale.totalAmount)} due
+                {sale.sample.length > 0 && ` (${sale.sample.map((s: { customerName: string }) => s.customerName).join(", ")}${sale.count > sale.sample.length ? ", …" : ""})`}
+              </span>
+            )}
+            <span className="block text-muted-foreground">Also checks project milestones for newly-due instalments.</span>
+          </span>
+        ),
+        confirmLabel: `Send ${total}`,
+      });
+      if (!ok) return;
+
+      const res = await fetch("/api/sales/send-reminders", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Failed to send reminders");
+      toast.success("Payment reminders sent", {
+        description: `${data.saleReminders?.sent ?? 0} sale reminders · ${data.rentReminders?.sent ?? 0} rent reminders`,
+      });
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to send reminders");
+    } finally {
+      reminderInFlight.current = false;
+      setSendingReminders(false);
+    }
+  }
+
   const trailingButtons = (
     <>
-      <div className="group relative">
-        <button
-          onClick={async () => {
-            try {
-              const res = await fetch("/api/sales/send-reminders", { method: "POST" });
-              const data = await res.json();
-              if (!res.ok) throw new Error(data.error ?? "Failed to send reminders");
-              toast.success("Payment reminders sent", {
-                description: `${data.saleReminders?.sent ?? 0} sale reminders · ${data.rentReminders?.sent ?? 0} rent reminders · ${data.escalations?.escalated ?? 0} escalations`,
-              });
-            } catch (err: unknown) {
-              toast.error(err instanceof Error ? err.message : "Failed to send reminders");
-            }
-          }}
-          className="inline-flex h-7 items-center justify-center rounded-md border border-input bg-card px-2 text-caption font-medium text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground"
-          aria-label="Send payment due reminders"
-        >
-          <Bell className="size-3.5" />
-        </button>
-        <span className="pointer-events-none absolute top-full left-1/2 mt-1 -translate-x-1/2 whitespace-nowrap rounded-md bg-foreground px-2 py-1 text-[11px] text-background opacity-0 transition-opacity group-hover:opacity-100 z-50">
-          Send Reminders
-        </span>
-      </div>
+      {view === "table" && permissions?.canManage && (
+        <Button variant="outline" size="sm" onClick={handleSendReminders} disabled={sendingReminders}>
+          <Bell data-icon="inline-start" />
+          {sendingReminders ? "Preparing..." : "Send reminders"}
+        </Button>
+      )}
       <div className="group relative">
         <button
           onClick={() => downloadCSV(`sales-${localDateISO()}.csv`, filtered as unknown as Record<string, unknown>[], [
@@ -515,21 +561,11 @@ function SalesTab({
             </div>
           </div>
           <BbaPipelineBoard
-            sales={sales}
+            sales={filtered}
             projects={projects}
             onSelectSale={(s) => setSelected(s)}
-            onSendReminders={async () => {
-              try {
-                const res = await fetch("/api/sales/send-reminders", { method: "POST" });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error ?? "Failed to send reminders");
-                toast.success("Payment reminders sent", {
-                  description: `${data.saleReminders?.sent ?? 0} sale reminders · ${data.rentReminders?.sent ?? 0} rent reminders`,
-                });
-              } catch (err: unknown) {
-                toast.error(err instanceof Error ? err.message : "Failed to send reminders");
-              }
-            }}
+            onSendReminders={permissions?.canManage ? handleSendReminders : undefined}
+            remindersBusy={sendingReminders}
           />
         </>
       ) : (
@@ -573,6 +609,7 @@ function SalesTab({
                 {filterSelect(payFilter, setPayFilter, 130, [
                   { value: "", label: "All payments" },
                   { value: "OUTSTANDING", label: "Outstanding" },
+                  { value: "OVERDUE", label: "Overdue" },
                   { value: "PENDING", label: "Pending" },
                   { value: "PARTIAL", label: "Partial" },
                   { value: "PAID", label: "Paid" },
@@ -612,6 +649,7 @@ function SalesTab({
 
       <SellAssetDialog open={formOpen} onOpenChange={setFormOpen} customers={customers} initialCustomerId={initialCustomerId} initialUnitId={initialUnitId} />
       <SaleDetailDialog open={selected != null} onOpenChange={(o) => !o && setSelected(null)} sale={selected} permissions={permissions} />
+      {confirmDialog}
     </div>
   );
 }

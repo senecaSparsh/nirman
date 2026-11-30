@@ -43,6 +43,7 @@ function prismaWorkOrder(overrides: Partial<Record<string, unknown>> = {}) {
     phase: null,
     lines: [],
     raBills: [],
+    milestones: [],
     ...overrides,
   };
 }

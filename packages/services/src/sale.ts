@@ -22,7 +22,7 @@ import { ServiceError } from "./errors";
 import { withSerializableTransaction } from "./transaction";
 import { emitNotificationEvent, NotificationEventType } from "./notification-event-bus";
 import { autoSyncEntryToTally } from "./auto-sync";
-import { requiresSaleAgreement, advanceCapApplies, RERA_PRE_AGREEMENT_CAP } from "./sale-policy";
+import { requiresSaleAgreement, advanceCapApplies, RERA_PRE_AGREEMENT_CAP, sumAcceptedSalePrincipalPayments } from "./sale-policy";
 import { computeLateInterest } from "./collections";
 
 /**
@@ -191,7 +191,7 @@ export function computeBrokerCommissionTds(
 async function generateSaleNumber(tx: Prisma.TransactionClient, companyId: string): Promise<string> {
   const d = new Date();
   const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
-  const prefix = await companyScopedPrefix(tx, companyId, `SAL-${ymd}-`);
+  const prefix = await companyScopedPrefix(tx, companyId, `SL-${ymd}-`);
   return nextSequenceNumber(tx, prefix, 4);
 }
 
@@ -467,22 +467,25 @@ export async function sellAsset(input: SellAssetInput) {
     if (initAmount.gt(0) && initAmount.gt(totalCollectible)) {
       throw new ServiceError(`Initial payment ${initAmount} exceeds total ${totalCollectible} (sale price + GST)`);
     }
-    // RERA Section 13 — when the sale is created without an agreement date,
-    // the booking advance cannot exceed 10% of the consideration. Passing
-    // atsDate/bbaDate at creation certifies the agreement exists.
+    // RERA Section 13 — initial collections stay capped at 10% until the
+    // registered ATS/BBA reference, date and agreement document are recorded.
     if (
       initAmount.gt(0) &&
       advanceCapApplies({
         assetType: input.assetType,
         projectId: projectId || null,
+        atsNo: input.atsNo ?? null,
         atsDate: input.atsDate ?? null,
+        atsDocumentUrl: input.atsDocumentUrl ?? null,
+        bbaNo: input.bbaNo ?? null,
         bbaDate: input.bbaDate ?? null,
+        bbaDocumentUrl: input.bbaDocumentUrl ?? null,
       })
     ) {
       const cap = salePrice.mul(RERA_PRE_AGREEMENT_CAP);
       if (initAmount.gt(cap)) {
         throw new ServiceError(
-          `RERA Section 13 — booking advance ${initAmount} exceeds the 10% pre-agreement cap (${cap.toFixed(2)}). Capture the ATS/BBA date on the sale to collect more.`,
+          `RERA Section 13 — booking advance ${initAmount} exceeds the 10% pre-agreement cap (${cap.toFixed(2)}). Record the registered ATS/BBA number and date, and attach the agreement, before collecting more.`,
         );
       }
     }
@@ -893,6 +896,9 @@ export interface RecordDepositInput {
   paymentMode?: string;
   reference?: string;
   userId?: string;
+  /** When the money actually moved — a field collection keyed next morning
+   *  keeps its real date; the GL entry posts at this date too. */
+  paymentDate?: Date;
   // Cheque details
   chequeNo?: string;
   chequeDate?: string; // ISO date
@@ -901,6 +907,9 @@ export interface RecordDepositInput {
 }
 
 export async function recordDeposit(input: RecordDepositInput) {
+  if (input.paymentDate && input.paymentDate.getTime() > Date.now() + 86_400_000) {
+    throw new ServiceError("Payment date cannot be in the future", 400);
+  }
   const result = await withSerializableTransaction(async (tx) => {
     const sale = await tx.assetSale.findUnique({
       where: { id: input.saleId },
@@ -979,29 +988,32 @@ export async function recordDeposit(input: RecordDepositInput) {
     // what the customer still needs to pay.
     const totalCollectible = salePrice.plus(gstAmount).minus(new Decimal(sale.tdsAmount ?? 0));
     const existingDeposit = sale.depositAmount ? new Decimal(sale.depositAmount) : new Decimal(0);
-    const cumulativeDeposit = existingDeposit.plus(depositAmount);
-    if (cumulativeDeposit.gt(totalCollectible)) {
+    const priorAccepted = Decimal.max(existingDeposit, sumAcceptedSalePrincipalPayments(sale.payments));
+    const cumulativeAccepted = priorAccepted.plus(depositAmount);
+    if (cumulativeAccepted.gt(totalCollectible)) {
       throw new ServiceError(
-        `Deposit ${cumulativeDeposit} would exceed total ${totalCollectible} (sale price + GST)`,
+        `Deposit ${cumulativeAccepted} would exceed total ${totalCollectible} (sale price + GST)`,
       );
     }
 
-    // RERA Section 13 — before a written agreement exists, collections are
-    // capped at 10% of the consideration. Uploading the ATS or BBA (dates
-    // recorded on the sale) lifts the cap; standalone land sales are exempt
-    // because they complete on a conveyance, not an agreement.
+    // RERA Section 13 — the cap lifts only after registration details and the
+    // agreement document are recorded; standalone land sales remain exempt.
     if (
       advanceCapApplies({
         assetType: sale.assetType,
         projectId: sale.projectId,
+        atsNo: sale.atsNo,
         atsDate: sale.atsDate,
+        atsDocumentUrl: sale.atsDocumentUrl,
+        bbaNo: sale.bbaNo,
         bbaDate: sale.bbaDate,
+        bbaDocumentUrl: sale.bbaDocumentUrl,
       })
     ) {
       const cap = salePrice.mul(RERA_PRE_AGREEMENT_CAP);
-      if (cumulativeDeposit.gt(cap)) {
+      if (cumulativeAccepted.gt(cap)) {
         throw new ServiceError(
-          `RERA Section 13 — pre-agreement collections are capped at 10% of the sale price (cap ${cap.toFixed(2)}, would reach ${cumulativeDeposit.toFixed(2)}). Record the ATS/BBA date on the sale to collect further.`,
+          `RERA Section 13 — pre-agreement collections are capped at 10% of the sale price (cap ${cap.toFixed(2)}, would reach ${cumulativeAccepted.toFixed(2)}). Record the registered ATS/BBA number and date, and attach the agreement, before collecting more.`,
         );
       }
     }
@@ -1013,6 +1025,7 @@ export async function recordDeposit(input: RecordDepositInput) {
         amount: depositAmount,
         mode: input.paymentMode ?? "BANK_TRANSFER",
         reference: input.reference,
+        paymentDate: input.paymentDate ?? new Date(),
         // Cheque details
         chequeNo: input.chequeNo ?? null,
         chequeDate: input.chequeDate ? new Date(input.chequeDate) : null,
@@ -1024,13 +1037,13 @@ export async function recordDeposit(input: RecordDepositInput) {
     await syncPaymentScheduleFromPayments(tx, input.saleId);
 
     // Update sale stage + deposit fields
-    const paymentStatus = cumulativeDeposit.gte(totalCollectible) ? "PAID" : "PARTIAL";
+    const paymentStatus = cumulativeAccepted.gte(totalCollectible) ? "PAID" : "PARTIAL";
     await tx.assetSale.update({
       where: { id: input.saleId },
       data: {
         saleStage: "DEPOSIT_RECEIVED",
-        depositAmount: cumulativeDeposit,
-        depositDate: sale.depositDate ?? new Date(),
+        depositAmount: cumulativeAccepted,
+        depositDate: sale.depositDate ?? input.paymentDate ?? new Date(),
         paymentStatus,
       },
     });
@@ -1043,6 +1056,7 @@ export async function recordDeposit(input: RecordDepositInput) {
       companyId: sale.companyId,
       assetSaleId: input.saleId,
       amount: depositAmount,
+      entryDate: payment.paymentDate,
       postedById: input.userId,
     });
 
@@ -1450,9 +1464,15 @@ export interface RecordPaymentInput {
   chequeDate?: string;
   chequeBank?: string;
   chequePhotoUrl?: string;
+  /** When the money actually moved — a collection keyed next morning keeps
+   *  its real date; the GL entry posts at this date too. */
+  paymentDate?: Date;
 }
 
 export async function recordPayment(input: RecordPaymentInput) {
+  if (input.paymentDate && input.paymentDate.getTime() > Date.now() + 86_400_000) {
+    throw new ServiceError("Payment date cannot be in the future", 400);
+  }
   const result = await withSerializableTransaction(async (tx) => {
     const sale = await tx.assetSale.findUnique({
       where: { id: input.assetSaleId },
@@ -1523,7 +1543,7 @@ export async function recordPayment(input: RecordPaymentInput) {
       select: { totalAmount: true, paidAmount: true, dueDate: true },
     });
     const totalAccrued = scheduleItems.reduce(
-      (sum, i) => sum.plus(computeLateInterest({ totalAmount: i.totalAmount, paidAmount: i.paidAmount, dueDate: i.dueDate })?.interest ?? 0),
+      (sum, i) => sum.plus(computeLateInterest({ totalAmount: i.totalAmount, paidAmount: i.paidAmount, dueDate: i.dueDate, asOf: input.paymentDate })?.interest ?? 0),
       new Decimal(0),
     );
     const interestPaid = input.interestAmount && totalAccrued.gt(0)
@@ -1544,6 +1564,7 @@ export async function recordPayment(input: RecordPaymentInput) {
         chequeBank: input.chequeBank ?? null,
         chequePhotoUrl: input.chequePhotoUrl ?? null,
         chequeStatus: (input.mode === "CHEQUE") ? "PENDING" : null,
+        paymentDate: input.paymentDate ?? new Date(),
       },
     });
     await syncPaymentScheduleFromPayments(tx, input.assetSaleId);
@@ -1571,6 +1592,7 @@ export async function recordPayment(input: RecordPaymentInput) {
         companyId: sale.companyId,
         assetSaleId: input.assetSaleId,
         amount,
+        entryDate: payment.paymentDate,
         postedById: input.userId,
       });
     } else {
@@ -1579,6 +1601,7 @@ export async function recordPayment(input: RecordPaymentInput) {
         assetSaleId: input.assetSaleId,
         paymentId: payment.id,
         amount,
+        entryDate: payment.paymentDate,
         postedById: input.userId,
       });
     }
@@ -1591,6 +1614,7 @@ export async function recordPayment(input: RecordPaymentInput) {
         paymentId: payment.id,
         amount: interestPaid,
         gstRate: sale.gstRate,
+        entryDate: payment.paymentDate,
         postedById: input.userId,
       });
     }
@@ -2320,7 +2344,7 @@ export async function refundCompletedSale(saleId: string, userId?: string) {
 // ───────────────────────────────────────────────────────────
 
 /** Update the asset (land parcel, built unit, or all units in a project) status. */
-async function markAssetStatus(
+export async function markAssetStatus(
   tx: Prisma.TransactionClient,
   assetType: AssetType,
   landParcelId: string | null,

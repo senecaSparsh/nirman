@@ -4,6 +4,7 @@ import { prisma } from "@nirman/db";
 import { logAction } from "@nirman/services";
 import { jsonBody, apiHandler, getCompany, json, customerSchema, requirePermission, requireEffectivePermission } from "@/lib/server";
 import { PERM } from "@/lib/roles";
+import { samePartyPhone } from "@/lib/import-sheet";
 import { withSerializableTransaction } from "@nirman/services";
 
 export const GET = apiHandler(async () => {
@@ -24,6 +25,7 @@ export const GET = apiHandler(async () => {
       phone: c.phone,
       email: c.email,
       gstin: c.gstin,
+      pan: c.pan,
       address: c.address,
       activeSales: c._count.assetSales,
     })),
@@ -70,21 +72,36 @@ export const PUT = apiHandler(async (req: NextRequest) => {
     return json({ error: "Expected { items: [...] } array" }, { status: 400 });
   }
 
-  const results = { created: 0, skipped: 0, errors: [] as { row: number; error: string }[] };
+  // dryRun reports what would be created without writing (the onboarding preview).
+  const dryRun = body.dryRun === true;
+  const results = {
+    created: 0,
+    wouldCreate: 0,
+    skipped: 0,
+    skippedRows: [] as { row: number; name: string }[],
+    errors: [] as { row: number; error: string }[],
+  };
 
   for (let i = 0; i < items.length; i++) {
-    const item = items[i];
-    const parsed = customerSchema.safeParse(item);
+    const row = i + 1;
+    const parsed = customerSchema.safeParse(items[i]);
     if (!parsed.success) {
-      results.errors.push({ row: i + 1, error: parsed.error.issues[0]?.message ?? "Invalid input" });
+      results.errors.push({ row, error: parsed.error.issues[0]?.message ?? "Invalid input" });
       continue;
     }
-    // Check for existing customer by name (case-insensitive) within the company
-    const existing = await prisma.customer.findFirst({
+    // Same name is a duplicate only when the phone agrees (or one side has none) —
+    // two different "Ramesh" customers must both land.
+    const sameName = await prisma.customer.findMany({
       where: { companyId: company.id, name: { equals: parsed.data.name, mode: "insensitive" }, deletedAt: null },
+      select: { phone: true },
     });
-    if (existing) {
+    if (sameName.some((c) => samePartyPhone(c.phone, parsed.data.phone))) {
       results.skipped++;
+      results.skippedRows.push({ row, name: parsed.data.name });
+      continue;
+    }
+    if (dryRun) {
+      results.wouldCreate++;
       continue;
     }
     try {
@@ -92,6 +109,7 @@ export const PUT = apiHandler(async (req: NextRequest) => {
         const customer = await tx.customer.create({ data: { ...parsed.data, companyId: company.id } });
         await logAction(tx, {
           userId: user.id,
+          companyId: company.id,
           action: "CUSTOMER_CREATE",
           entityType: "Customer",
           entityId: customer.id,
@@ -108,5 +126,5 @@ export const PUT = apiHandler(async (req: NextRequest) => {
   revalidatePath("/m/sales");
   revalidatePath("/m/customers");
     revalidatePath("/m/real-estate?tab=customers");
-  return json(results);
+  return json(results, { headers: dryRun ? { "X-Dry-Run": "1" } : undefined });
 });

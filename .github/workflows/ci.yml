@@ -105,8 +105,13 @@ jobs:
         working-directory: packages/db
         run: pnpm exec prisma migrate deploy
 
-      - name: Run tests
+      - name: Run service tests
         run: pnpm --filter @nirman/services test
+
+      # Web suite is mocked (src/test/mock-prisma.ts) but runs under the same
+      # job so the scope-registry + permission-source guards stay green in CI.
+      - name: Run web tests
+        run: pnpm --filter web test
 
   # ── Migration coverage ─────────────────────────────────────────
   # Verifies the committed migrations produce the current schema.prisma.
@@ -195,3 +200,32 @@ jobs:
           BETTER_AUTH_SECRET: "ci-placeholder-secret"
           NEXT_PUBLIC_APP_URL: "http://localhost:3000"
           BETTER_AUTH_URL: "http://localhost:3000"
+
+  # ── Dependency audit ──────────────────────────────────────────
+  # Blocks merge on critical advisories in production dependencies. High-severity
+  # advisories are listed in the log without failing the build; they stay on the
+  # board in docs/LAUNCH-BOARD.md until cleared.
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 23
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Block on critical advisories
+        run: pnpm audit --prod --audit-level=critical
+
+      - name: Report high-severity advisories (non-blocking)
+        continue-on-error: true
+        run: pnpm audit --prod --audit-level=high

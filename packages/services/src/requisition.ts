@@ -697,7 +697,13 @@ export async function convertRequisitionToPo(input: ConvertRequisitionInput) {
   // is satisfied if there are ≥ minQuotesRequired non-rejected quotes OR the
   // requirement has been waived by an approver OR a winning quote is selected.
   const quoteSummary = await prisma.vendorQuote.findMany({
-    where: { requisitionId: input.requisitionId, status: { not: "REJECTED" } },
+    where: {
+      status: { not: "REJECTED" },
+      OR: [
+        { requisitionId: input.requisitionId },
+        { quotationRequest: { requisitionId: input.requisitionId } },
+      ],
+    },
     select: { supplierId: true },
   });
   const totalQuoteCount = new Set(quoteSummary.map(q => q.supplierId)).size;

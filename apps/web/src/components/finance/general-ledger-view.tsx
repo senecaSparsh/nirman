@@ -168,6 +168,7 @@ function ledgerColumns(
           href={docUrl}
           className="inline-flex items-center gap-1 transition-colors hover:text-foreground"
           title={`Open ${l.entityType}`}
+          onClick={(e) => e.stopPropagation()}
         >
           <Badge variant="muted">{l.sourceType}</Badge>
           <ExternalLink className="h-3 w-3 text-muted-foreground/50" />
@@ -216,7 +217,7 @@ function ledgerColumns(
               size="icon"
               className="h-6 w-6"
               disabled={opts.reversingId === l.journalEntryId}
-              onClick={() => opts.onReverse?.(l)}
+              onClick={(e) => { e.stopPropagation(); opts.onReverse?.(l); }}
               title="Post a reversing entry for this journal entry"
             >
               {opts.reversingId === l.journalEntryId ? (
@@ -239,6 +240,7 @@ export function GeneralLedgerView({
   totalCredit,
   isBalanced,
   canManage,
+  glLockedUntil = null,
   projects = [],
 }: {
   accounts: AccountRow[];
@@ -247,6 +249,7 @@ export function GeneralLedgerView({
   totalCredit: number;
   isBalanced: boolean;
   canManage?: boolean;
+  glLockedUntil?: string | null;
   projects?: { id: string; name: string }[];
 }) {
   const [selectedAccount, setSelectedAccount] = useState<string | null>(null);
@@ -262,6 +265,7 @@ export function GeneralLedgerView({
   const [reversingId, setReversingId] = useState<string | null>(null);
   const [openingOpen, setOpeningOpen] = useState(false);
   const [voucherOpen, setVoucherOpen] = useState(false);
+  const [viewEntryId, setViewEntryId] = useState<string | null>(null);
   const { mode, toggle } = useCurrencyMode();
   const showPaise = mode === "detailed";
   const router = useRouter();
@@ -316,6 +320,17 @@ export function GeneralLedgerView({
             : `Books are out of balance — debits exceed credits by ${fmt(totalDebit - totalCredit)}. Contact support.`}
         </span>
       </div>
+
+      {/* Period lock — the server rejects entries dated on/before this date;
+          surface it so a rejected journal doesn't look like a random error. */}
+      {glLockedUntil && (
+        <div className="flex items-center gap-2.5 rounded-lg border border-warning-border bg-warning-soft/50 px-4 py-3 text-foreground [&_svg]:text-warning">
+          <TriangleAlert className="size-4 shrink-0" />
+          <span className="text-body font-medium">
+            Books locked through {formatDate(glLockedUntil)} — journal entries dated on or before this date are rejected. Only the owner can change the lock (Settings → Company).
+          </span>
+        </div>
+      )}
 
       {/* Trial balance */}
       <Card>
@@ -442,6 +457,12 @@ export function GeneralLedgerView({
               <div className="flex items-center justify-center p-8 text-muted-foreground">
                 <Loader2 className="h-5 w-5 animate-spin" />
               </div>
+            ) : ledgerError ? (
+              <EmptyState
+                icon={<TriangleAlert className="h-5 w-5" />}
+                title="Couldn't load this ledger"
+                description="The request failed — this isn't proof the account is empty. Pick the account again to retry."
+              />
             ) : !ledger || ledger.length === 0 ? (
               <EmptyState
                 icon={<BookOpen className="h-5 w-5" />}
@@ -453,6 +474,7 @@ export function GeneralLedgerView({
                 data={ledger}
                 initialSort={{ key: "entryDate", direction: "desc" }}
                 columns={ledgerColumns(fmt, { canManage, onReverse: reverseEntry, reversingId })}
+                onRowClick={(l) => setViewEntryId(l.journalEntryId)}
                 storageKey="gl-ledger"
                 hideable
                 exportFileName="account-ledger"
@@ -480,7 +502,158 @@ export function GeneralLedgerView({
         onClose={() => setVoucherOpen(false)}
         onPosted={() => router.refresh()}
       />
+      <EntryVoucherDialog
+        entryId={viewEntryId}
+        fmt={fmt}
+        onClose={() => setViewEntryId(null)}
+      />
     </div>
+  );
+}
+
+type VoucherDetail = {
+  id: string;
+  entryNumber: string;
+  entryDate: string;
+  sourceType: string;
+  sourceId: string | null;
+  memo: string | null;
+  status: string;
+  totalDebit: string;
+  totalCredit: string;
+  postedByName: string | null;
+  reversalOf: { id: string; entryNumber: string } | null;
+  reversedBy: { id: string; entryNumber: string }[];
+  lines: {
+    id: string;
+    accountCode: string;
+    accountName: string;
+    accountType: string;
+    debit: string;
+    credit: string;
+    memo: string | null;
+    entityType: string | null;
+    entityId: string | null;
+  }[];
+};
+
+/** Read-only journal voucher — click any ledger row to see the whole entry:
+ * every leg, narration, posted-by, and reversal chain. */
+function EntryVoucherDialog({
+  entryId,
+  fmt,
+  onClose,
+}: {
+  entryId: string | null;
+  fmt: (v: number | string | null | undefined) => string;
+  onClose: () => void;
+}) {
+  const [entry, setEntry] = useState<VoucherDetail | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  // Reversal links re-point the dialog at the linked entry without closing it.
+  const [activeId, setActiveId] = useState<string | null>(entryId);
+
+  useEffect(() => { setActiveId(entryId); }, [entryId]);
+
+  useEffect(() => {
+    if (!activeId) { setEntry(null); setLoadError(null); return; }
+    let cancelled = false;
+    setLoading(true);
+    setLoadError(null);
+    fetch(`/api/gl/entries/${activeId}`)
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error ?? "Failed to load entry");
+        if (!cancelled) setEntry(data);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setLoadError(err instanceof Error ? err.message : "Failed to load entry");
+      })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [activeId]);
+
+  return (
+    <Dialog
+      open={entryId !== null}
+      onOpenChange={(o) => !o && onClose()}
+      title={entry ? `Journal entry ${entry.entryNumber}` : "Journal entry"}
+      description={entry ? `${formatDate(entry.entryDate)} · ${entry.sourceType}${entry.postedByName ? ` · posted by ${entry.postedByName}` : ""}` : undefined}
+    >
+      {loading ? (
+        <div className="flex items-center justify-center p-8 text-muted-foreground">
+          <Loader2 className="h-5 w-5 animate-spin" />
+        </div>
+      ) : loadError ? (
+        <EmptyState
+          icon={<TriangleAlert className="h-5 w-5" />}
+          title="Couldn't load this entry"
+          description={loadError}
+        />
+      ) : entry ? (
+        <div className="space-y-3">
+          {entry.memo && <p className="text-body text-muted-foreground">{entry.memo}</p>}
+          <div className="overflow-hidden rounded-md border border-border">
+            <table className="w-full text-body">
+              <thead>
+                <tr className="border-b border-border bg-subtle text-left text-caption text-muted-foreground">
+                  <th className="px-3 py-2 font-medium">Account</th>
+                  <th className="px-3 py-2 font-medium">Ref</th>
+                  <th className="px-3 py-2 text-right font-medium">Debit</th>
+                  <th className="px-3 py-2 text-right font-medium">Credit</th>
+                </tr>
+              </thead>
+              <tbody>
+                {entry.lines.map((l) => {
+                  const url = sourceDocUrl(l.entityType, l.entityId);
+                  return (
+                    <tr key={l.id} className="border-b border-border last:border-0">
+                      <td className="px-3 py-2">
+                        <span className="font-mono text-caption text-muted-foreground">{l.accountCode}</span>{" "}
+                        <span className="font-medium">{l.accountName}</span>
+                        {l.memo && <div className="text-caption text-muted-foreground">{l.memo}</div>}
+                      </td>
+                      <td className="px-3 py-2">
+                        {l.entityType && (
+                          url ? (
+                            <Link href={url} className="inline-flex items-center gap-1 text-caption text-muted-foreground hover:text-foreground">
+                              {l.entityType} <ExternalLink className="h-3 w-3" />
+                            </Link>
+                          ) : (
+                            <span className="text-caption text-muted-foreground">{l.entityType}</span>
+                          )
+                        )}
+                      </td>
+                      <td className="px-3 py-2 text-right tnum">{Number(l.debit) !== 0 ? fmt(l.debit) : "—"}</td>
+                      <td className="px-3 py-2 text-right tnum">{Number(l.credit) !== 0 ? fmt(l.credit) : "—"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr className="border-t border-border text-caption font-semibold">
+                  <td className="px-3 py-2" colSpan={2}>Total</td>
+                  <td className="px-3 py-2 text-right tnum">{fmt(entry.totalDebit)}</td>
+                  <td className="px-3 py-2 text-right tnum">{fmt(entry.totalCredit)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          {(entry.reversalOf || entry.reversedBy.length > 0 || entry.status !== "POSTED") && (
+            <div className="flex flex-wrap items-center gap-2 text-caption text-muted-foreground">
+              {entry.status !== "POSTED" && <Badge variant="muted">{entry.status}</Badge>}
+              {entry.reversalOf && (
+                <span>Reverses <button className="font-mono underline" onClick={() => setActiveId(entry.reversalOf!.id)}>{entry.reversalOf.entryNumber}</button></span>
+              )}
+              {entry.reversedBy.map((r) => (
+                <span key={r.id}>Reversed by <button className="font-mono underline" onClick={() => setActiveId(r.id)}>{r.entryNumber}</button></span>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : null}
+    </Dialog>
   );
 }
 

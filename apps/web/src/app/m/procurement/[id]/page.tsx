@@ -263,14 +263,14 @@ export default function MobilePoDetailPage({
           if (po.status === "APPROVED") {
             timelineSteps.push({
               label: "Waiting to be ordered",
-              detail: "Not yet sent to the supplier — mark it ordered once they confirm",
+              detail: "Not marked as ordered yet — mark it ordered once the supplier confirms",
               state: "current",
             });
           } else if (po.status === "ORDERED" || po.status === "PARTIAL" || po.status === "RECEIVED") {
             timelineSteps.push({
               label: "Ordered",
               date: po.orderDate ? formatDate(po.orderDate) : undefined,
-              detail: "Sent to supplier",
+              detail: "Marked as ordered",
               state: "done",
               color: "var(--color-go)",
             });
@@ -353,7 +353,7 @@ export default function MobilePoDetailPage({
                 reason={nextAction.reason}
                 tone={nextAction.tone ?? "signal"}
                 hash={nextAction.action.type === "anchor" ? nextAction.action.hash : undefined}
-                href={nextAction.action.type === "navigate" ? nextAction.action.href.replace("{id}", po.id) : undefined}
+                href={nextAction.action.type === "navigate" ? nextAction.action.href.replace("{id}", po.id).replace("{destinationLocationId}", po.destinationLocation?.id ?? "").replace("{projectId}", po.project?.id ?? "") : undefined}
               />
             ) : null}
 

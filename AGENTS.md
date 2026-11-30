@@ -6,6 +6,8 @@
 > finding: the schema is ~95% complete — most "gaps" are UI-wiring gaps, not
 > missing modules. Check the schema before assuming anything needs building.
 
+> **Before picking work, read `docs/LAUNCH-BOARD.md`**: the live to-do list, updated 2026-10-30.
+
 ## Production Access (VPS + Coolify)
 
 Credentials are saved in `.env.prod-secrets` (gitignored). Run
@@ -41,7 +43,9 @@ the `coolify-proxy` container isn't on the app network. Fix:
   and `prisma/schema.prisma` (auto-runs `db:generate` + restart). Max 10 restarts per
   5-minute window; counter resets after 5 min of stable uptime. Uses port 3000,
   falls back to 3001. **This is the default — you should rarely need `dev:clean` or
-  `dev:raw` anymore.**
+  `dev:raw` anymore.** It binds to `127.0.0.1` only (`next dev` defaults to all
+  interfaces, which exposed the sign-in page to the LAN). To test from a phone on the
+  LAN, run `DEV_HOST=0.0.0.0 pnpm dev`; `dev:raw` binds to localhost too.
 - `pnpm dev:clean` — wipe `apps/web/.next` then start with the auto-recovery wrapper.
   Use only if the wrapper itself is stuck in a loop (it will exit after 10 restarts
   and tell you to run this).
@@ -80,6 +84,20 @@ packages/db/prisma/migrations/<ts>_<name>/migration.sql`. Symptom if forgotten:
   whole suite.
 - `pnpm db:studio` — Prisma Studio.
 - `pnpm --filter @nirman/services test` — run service unit tests (vitest).
+
+> **This database is SRG REALCON's live ledger.** The scripts below write fake or bulk data into it and refuse to run unless the named variable is set. Set the variable only against a scratch database. The owner must approve any run against `nirman_inventory`.
+>
+> | Variable                  | Scripts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+> | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+> | `VERIFY_WRITES_SRG_GL=1`  | `verify-*.sh`, `metamorphic.ts`, `race-probe.ts`, `state-matrix.ts`, `op-stream.ts`, `fuzz-probe.ts`. Many of them write stock and GL rows with raw SQL, so review a script before using it on any database.                                                                                                                                                                                                                                                                                                                       |
+> | `ALLOW_DEV_DB_WRITES=1`   | `whatif-*.mjs`, `chain-runner.mjs`, `action-driver.ts`, `action-census.ts`, `property-sequences.mjs`, `deep-flows.mjs`, `role-matrix.ts`, `fuzz-sweep.ts`, `qa-crew-*.mjs`, `auto-sync-hsn-master.mjs`, `persona-verify.mjs`, `onboard-srg-team.mjs`, `reset-srg-passwords.mjs`, `set-seed-passwords.mjs`, `create-developer.mjs`, `migrate-departments.mjs`, `backfill-phone-normalized.ts`, `repair-*.ts`, `restore-drill.ts`, `stress-test.mjs`, the Playwright config (every `e2e` command), and `push:force` in `packages/db` |
+> | `ALLOW_TRUNCATE_DEV_DB=1` | `local-reset-srg.mjs` (`pnpm db:reset:srg`) truncates every table                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+> | `REPAIR_APPLY=1`          | `repair-books-dev.sh`. It also refuses `DATABASE_NAME=nirman_inventory`, so it runs only on scratch copies. `REPAIR_PLUG_EQUITY=1` enables its retained-earnings plug (section 3c), which needs accountant sign-off.                                                                                                                                                                                                                                                                                                               |
+>
+> Left ungated on purpose: production startup and ops (`create-srg-users.mjs`, `seed-prod.ts`, `seed-hsn-gst.ts`, `docker-entrypoint.sh`, `scheduler.sh`, `backup.sh`, `start-with-recovery.mjs`, `deploy-prod.sh`, `prod-health-check.sh`, `bootstrap-server.sh`, `rotate-srg-passwords.mjs` (dry run unless `MODE=apply`; requires `EXPECT_DB` and `EXPECT_ACCOUNTS`)), and read-only or session-only tools (`dbg-*.mjs`, `qa-*.mjs` other than `qa-crew-*`, `warm-mobile.mjs`, `ui-sweep.mjs`). `scheduler.sh` calls the cron routes, which send reminders, so never run it against SRG's database. `persona-verify.mjs` and `chain-runner.mjs` read `PERSONA_<NAME>_PHONE` and `PERSONA_<NAME>_PASSWORD` from the environment; the repo holds no credentials for them.
+>
+> The dev server has Twilio credentials in `apps/web/.env`, so it can send real SMS and WhatsApp to numbers in this database. Remove them or use a sandbox account before running workflows here.
+
 - `BASE=http://localhost:3000 ./scripts/verify-workflows-full.sh` — **live workflow
   verification**. Seeds entities into start states via SQL, then drives every core
   state machine through HTTP transitions, asserting status flips + side-effect rows

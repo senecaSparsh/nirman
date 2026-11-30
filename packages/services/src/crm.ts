@@ -5,7 +5,8 @@ import { postPaymentReceived, postDepositReceived, postLateInterestReceived, pos
 import { sendNotification } from "./notifications";
 import { ServiceError } from "./errors";
 import { computeLateInterest } from "./collections";
-import { createSalePaymentSchedule, syncPaymentScheduleFromPayments, type PaymentScheduleItemInput } from "./sale";
+import { advanceCapApplies, RERA_PRE_AGREEMENT_CAP, sumAcceptedSalePrincipalPayments } from "./sale-policy";
+import { createSalePaymentSchedule, markAssetStatus, syncPaymentScheduleFromPayments, type PaymentScheduleItemInput } from "./sale";
 import { withSerializableTransaction } from "./transaction";
 
 /**
@@ -111,15 +112,18 @@ export async function createLead(input: CreateLeadInput) {
     const phone = input.phone.trim();
     if (!phone) throw new ServiceError("Phone number is required", 400);
 
-    const duplicate = await tx.lead.findFirst({
+    const phoneKey = phone.replace(/\D/g, "").slice(-10);
+    const openLeads = await tx.lead.findMany({
       where: {
         companyId: input.companyId,
-        phone,
         deletedAt: null,
         stage: { notIn: ["BOOKED", "LOST"] },
       },
+      select: { phone: true },
     });
-    if (duplicate) throw new ServiceError("An open lead with this phone number already exists", 409);
+    if (openLeads.some((l) => l.phone.replace(/\D/g, "").slice(-10) === phoneKey)) {
+      throw new ServiceError("An open lead with this phone number already exists", 409);
+    }
 
     if (input.projectId) {
       const project = await tx.project.findFirst({
@@ -574,13 +578,26 @@ export async function recordSchedulePayment(
   /** Late-payment interest collected with this payment (≤ accrued). Posts to 4450. */
   interestAmount?: Decimal | number | string,
   cheque?: { chequeNo?: string; chequeDate?: string; chequeBank?: string },
+  /** When the money actually moved — a field collection keyed next morning
+   *  keeps its real date (paidAt, late-interest accrual and the GL entry all
+   *  follow it). */
+  opts?: { paymentDate?: Date },
 ) {
+  if (opts?.paymentDate && opts.paymentDate.getTime() > Date.now() + 86_400_000) {
+    throw new ServiceError("Payment date cannot be in the future", 400);
+  }
   return withSerializableTransaction(async (tx) => {
     const item = await tx.paymentScheduleItem.findUnique({
       where: { id: scheduleItemId },
       include: {
         paymentSchedule: {
-          include: { assetSale: true },
+          include: {
+            assetSale: {
+              include: {
+                payments: { select: { amount: true, interestAmount: true, status: true, chequeStatus: true } },
+              },
+            },
+          },
         },
       },
     });
@@ -597,6 +614,31 @@ export async function recordSchedulePayment(
       throw new ServiceError("Payment amount must be > 0", 400);
     }
 
+    const sale = item.paymentSchedule.assetSale;
+    const priorAccepted = Decimal.max(
+      new Decimal(sale.depositAmount ?? 0),
+      sumAcceptedSalePrincipalPayments(sale.payments),
+    );
+    const cumulativePrincipal = priorAccepted.plus(payAmount);
+    if (sale.saleStage !== "COMPLETED" && payAmount.gt(0) && advanceCapApplies({
+      assetType: sale.assetType,
+      projectId: sale.projectId,
+      atsNo: sale.atsNo,
+      atsDate: sale.atsDate,
+      atsDocumentUrl: sale.atsDocumentUrl,
+      bbaNo: sale.bbaNo,
+      bbaDate: sale.bbaDate,
+      bbaDocumentUrl: sale.bbaDocumentUrl,
+    })) {
+      const cap = new Decimal(sale.salePrice).mul(RERA_PRE_AGREEMENT_CAP);
+      if (cumulativePrincipal.gt(cap)) {
+        throw new ServiceError(
+          `RERA Section 13 — pre-agreement collections are capped at 10% of the sale price (cap ${cap.toFixed(2)}, would reach ${cumulativePrincipal.toFixed(2)}). Record the registered ATS/BBA number and date, and attach the agreement, before collecting more.`,
+          409,
+        );
+      }
+    }
+
     // Interest portion — capped at what has actually accrued (MCLR+2% on the
     // outstanding principal). Interest does not touch paidAmount: that field
     // tracks installment principal only.
@@ -604,6 +646,7 @@ export async function recordSchedulePayment(
       totalAmount: item.totalAmount,
       paidAmount: item.paidAmount,
       dueDate: item.dueDate,
+      asOf: opts?.paymentDate,
     });
     const interestPaid = interestAmount && accrued
       ? Decimal.min(new Decimal(interestAmount), new Decimal(accrued.interest))
@@ -622,18 +665,17 @@ export async function recordSchedulePayment(
       data: {
         paidAmount: newPaidAmount.toString(),
         status: newStatus,
-        paidAt: newStatus === "PAID" ? new Date() : item.paidAt,
+        paidAt: newStatus === "PAID" ? (opts?.paymentDate ?? new Date()) : item.paidAt,
       },
     });
 
     // Create AssetSalePayment
-    const sale = item.paymentSchedule.assetSale;
     const payment = await tx.assetSalePayment.create({
       data: {
         assetSaleId: sale.id,
         amount: totalReceived.toString(),
         interestAmount: interestPaid.toString(),
-        paymentDate: new Date(),
+        paymentDate: opts?.paymentDate ?? new Date(),
         mode: paymentMode ?? "BANK_TRANSFER",
         // A cheque is provisional cash — the payment stays out of cleared
         // sums and schedule allocation until it clears, same as the
@@ -660,6 +702,7 @@ export async function recordSchedulePayment(
           assetSaleId: sale.id,
           paymentId: payment.id,
           amount: payAmount,
+          entryDate: payment.paymentDate,
           postedById: userId,
         });
       } else {
@@ -667,6 +710,7 @@ export async function recordSchedulePayment(
           companyId: sale.companyId,
           assetSaleId: sale.id,
           amount: payAmount,
+          entryDate: payment.paymentDate,
           postedById: userId,
         });
       }
@@ -683,6 +727,7 @@ export async function recordSchedulePayment(
         // underlying supply, so the sale's GST rate governs regardless of
         // when it's collected (completed-building sales carry gstRate 0).
         gstRate: sale.gstRate,
+        entryDate: payment.paymentDate,
         postedById: userId,
       });
     }
@@ -704,10 +749,22 @@ export async function recordSchedulePayment(
     );
     const salePaymentStatus = totalPaid.gte(grandTotal) ? "PAID" : totalPaid.gt(0) ? "PARTIAL" : "PENDING";
 
+    const isPreCompletion = sale.saleStage !== "COMPLETED";
+    const startsBooking = isPreCompletion && sale.saleStage === "PENDING" && payAmount.gt(0);
     await tx.assetSale.update({
       where: { id: sale.id },
-      data: { paymentStatus: salePaymentStatus },
+      data: {
+        paymentStatus: salePaymentStatus,
+        ...(isPreCompletion && payAmount.gt(0) ? {
+          depositAmount: cumulativePrincipal,
+          depositDate: sale.depositDate ?? payment.paymentDate,
+          ...(startsBooking ? { saleStage: "DEPOSIT_RECEIVED" } : {}),
+        } : {}),
+      },
     });
+    if (startsBooking) {
+      await markAssetStatus(tx, sale.assetType, sale.landParcelId, sale.builtUnitId, "RESERVED", sale.projectId);
+    }
 
     if (userId) {
       await logAction(tx, {
@@ -861,26 +918,12 @@ export function computeRealEstateGst(
  *
  * Called by a cron job or manual trigger. Returns count of reminders sent.
  */
-export async function sendPaymentDueReminders(companyId?: string) {
-  const now = new Date();
-  // Date-triggered installments (TLP/DPP, or CLP without a WBS link) become
-  // DUE when their dueDate passes — checkMilestonePayments only covers
-  // WBS-linked CLP items, so without this flip a time-linked plan never
-  // produces a reminder no matter how overdue it is.
-  await prisma.paymentScheduleItem.updateMany({
-    where: {
-      status: "PENDING",
-      dueDate: { lte: now },
-      wbsNodeId: null,
-      paymentSchedule: {
-        assetSale: {
-          status: { not: "CANCELLED" },
-          ...(companyId ? { companyId } : {}),
-        },
-      },
-    },
-    data: { status: "DUE" },
-  });
+/**
+ * Candidate selection shared by send + preview. `includePendingFlip` is for
+ * read-only previews: the send path mutates PENDING→DUE first, so it only
+ * queries DUE/PARTIAL; a preview must count the would-flip rows explicitly.
+ */
+async function dueReminderCandidates(companyId: string | undefined, now: Date, includePendingFlip: boolean) {
   // Spam guard — a customer must not get the same installment reminder every
   // sweep. A successful send cools down 72h; a queued-or-failed attempt only
   // backs off 24h (transient failures retry daily instead of never). Keying
@@ -903,24 +946,23 @@ export async function sendPaymentDueReminders(companyId?: string) {
       .filter((v): v is string => Boolean(v)),
   );
 
-  // Tap-to-pay UPI link for reminders — same friction removal as demand letters
-  const companyRow = companyId
-    ? await prisma.company.findUnique({ where: { id: companyId }, select: { upiId: true, name: true } })
-    : null;
-
   // Find all due schedule items with a due date <= now+3 days (upcoming or
   // overdue). PARTIAL items are still collectible — a half-paid installment
   // past its date needs the reminder just as much.
   const dueItems = await prisma.paymentScheduleItem.findMany({
     where: {
-      status: { in: ["DUE", "PARTIAL"] },
-      dueDate: { lte: new Date(now.getTime() + 3 * 86400000) },
       paymentSchedule: {
         assetSale: {
           status: { not: "CANCELLED" },
           ...(companyId ? { companyId } : {}),
         },
       },
+      OR: [
+        { status: { in: ["DUE", "PARTIAL"] }, dueDate: { lte: new Date(now.getTime() + 3 * 86400000) } },
+        ...(includePendingFlip
+          ? [{ status: "PENDING" as const, dueDate: { lte: now }, wbsNodeId: null }]
+          : []),
+      ],
     },
     include: {
       paymentSchedule: {
@@ -935,6 +977,65 @@ export async function sendPaymentDueReminders(companyId?: string) {
     },
     take: 200,
   });
+  return { recentlyNotified, dueItems };
+}
+
+/** Items the sender will actually contact — cooldown + reachable-customer filters applied. */
+function reminderEligibleItems(
+  dueItems: Awaited<ReturnType<typeof dueReminderCandidates>>["dueItems"],
+  recentlyNotified: Set<string>,
+) {
+  return dueItems.filter((item) => {
+    if (recentlyNotified.has(item.id)) return false;
+    const customer = item.paymentSchedule.assetSale?.customer;
+    return Boolean(customer && (customer.phone ?? customer.email));
+  });
+}
+
+/** Read-only preview of what sendPaymentDueReminders would contact — for confirm dialogs. */
+export async function previewPaymentDueReminders(companyId?: string) {
+  const now = new Date();
+  const { recentlyNotified, dueItems } = await dueReminderCandidates(companyId, now, true);
+  const eligible = reminderEligibleItems(dueItems, recentlyNotified);
+  return {
+    count: eligible.length,
+    totalAmount: eligible.reduce((s, i) => s + (Number(i.totalAmount) - Number(i.paidAmount)), 0),
+    sample: eligible.slice(0, 5).map((i) => ({
+      customerName: i.paymentSchedule.assetSale?.customer?.name ?? "—",
+      description: i.description,
+      amount: Number(i.totalAmount) - Number(i.paidAmount),
+      dueDate: i.dueDate,
+      channel: i.paymentSchedule.assetSale?.customer?.phone ? "WHATSAPP" : "EMAIL",
+    })),
+  };
+}
+
+export async function sendPaymentDueReminders(companyId?: string) {
+  const now = new Date();
+  // Date-triggered installments (TLP/DPP, or CLP without a WBS link) become
+  // DUE when their dueDate passes — checkMilestonePayments only covers
+  // WBS-linked CLP items, so without this flip a time-linked plan never
+  // produces a reminder no matter how overdue it is.
+  await prisma.paymentScheduleItem.updateMany({
+    where: {
+      status: "PENDING",
+      dueDate: { lte: now },
+      wbsNodeId: null,
+      paymentSchedule: {
+        assetSale: {
+          status: { not: "CANCELLED" },
+          ...(companyId ? { companyId } : {}),
+        },
+      },
+    },
+    data: { status: "DUE" },
+  });
+  const { recentlyNotified, dueItems } = await dueReminderCandidates(companyId, now, false);
+
+  // Tap-to-pay UPI link for reminders — same friction removal as demand letters
+  const companyRow = companyId
+    ? await prisma.company.findUnique({ where: { id: companyId }, select: { upiId: true, name: true } })
+    : null;
 
   let sent = 0;
   for (const item of dueItems) {

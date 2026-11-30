@@ -96,6 +96,8 @@ interface CreateDirectPurchaseInput {
   driverPhone?: string;
   /** Supplier-side e-way bill on the inbound delivery. */
   ewayBillNo?: string;
+  /** Paise-level rounding adjustment on the supplier bill (e.g. ±0.37). */
+  roundOff?: Decimal | number | string;
   lines?: {
     materialId: string;
     qty: Decimal | number | string;
@@ -113,6 +115,12 @@ export async function createDirectPurchase(input: CreateDirectPurchaseInput) {
   // Validate company
   const company = await prisma.company.findFirst({ where: { id: input.companyId, deletedAt: null } });
   if (!company) throw new ServiceError("Company not found", 404);
+
+  // A supplier bill can't be future-dated — the paper slip exists today or
+  // earlier (1-day slack for timezone edge cases on a backdated entry).
+  if (input.billDate && input.billDate.getTime() > Date.now() + 86_400_000) {
+    throw new ServiceError("Bill date cannot be in the future", 400);
+  }
 
   // Validate location
   const location = await prisma.stockLocation.findFirst({
@@ -221,8 +229,13 @@ export async function createDirectPurchase(input: CreateDirectPurchaseInput) {
         lineData.push({ materialId: line.materialId, qty, unitCost, gstRate, lineTotal });
       }
 
-      const roundOff = new Decimal(0); // direct purchases don't typically have round-off
+      const roundOff = new Decimal(input.roundOff ?? 0).toDecimalPlaces(2); // paise-level adjustment on the actual bill
       const billAmount = subtotal.plus(gstTotal).plus(roundOff);
+      const recentDupe = await tx.directPurchase.findFirst({
+        where: { companyId: input.companyId, locationId: input.locationId, createdById: input.createdById ?? null, billAmount, cancelledAt: null, createdAt: { gte: new Date(Date.now() - 15_000) } },
+        select: { billNumber: true },
+      });
+      if (recentDupe) throw new ServiceError(`An identical direct purchase (${recentDupe.billNumber}) was recorded moments ago — if this is a separate bill, wait a few seconds and retry.`);
 
       const purchase = await tx.directPurchase.create({
         data: {
@@ -273,6 +286,7 @@ export async function createDirectPurchase(input: CreateDirectPurchaseInput) {
         directPurchaseId: purchase.id,
         supplierId: input.supplierId ?? null,
         postedById: input.createdById,
+        roundOff,
         lines: lineData.map((l) => ({ qty: l.qty, unitCost: l.unitCost, gstRate: l.gstRate })),
       });
       // Keep Supplier.balanceOwed in sync with the AP credit — the GRN path

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+[ "${VERIFY_WRITES_SRG_GL:-0}" = "1" ] || { echo "refusing: this script writes fake transactions into the dev database that holds SRG REALCON books. Set VERIFY_WRITES_SRG_GL=1 only on a scratch database." >&2; exit 2; }
 # Supplier payment → TDS → void verification:
 #   pay 5000 with TDS 500 → Dr AP(2000) 5000 / Cr Cash(1000) 4500 /
 #     Cr TDS Payable(2400) 500 — AP settles GROSS, cash nets the deduction

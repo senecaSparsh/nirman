@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+[ "${VERIFY_WRITES_SRG_GL:-0}" = "1" ] || { echo "refusing: this script writes fake transactions into the dev database that holds SRG REALCON books. Set VERIFY_WRITES_SRG_GL=1 only on a scratch database." >&2; exit 2; }
 # Expense-claim chain verification — reimbursement flow:
 #   create claim (₹1000 + 18% GST) → submit (OWNER auto-approves —
 #   no higher approver exists) → Expense row + GL Dr 6000 / Dr 1400 /

@@ -3,7 +3,6 @@ import Decimal from "decimal.js";
 import { withSerializableTransaction } from "./transaction";
 // Single source of truth: hsn-code-package npm package
 // (12,604 HSN codes + 496 SAC codes from CBIC Notification 09/2025-CT(Rate))
-import hsnPkg from "hsn-code-package";
 import hsnCodeData from "hsn-code-package/data/hsn_codes.json";
 import gstRateData from "hsn-code-package/data/gst_rates.json";
 import sacCodeData from "hsn-code-package/data/sac_codes.json";
@@ -60,6 +59,18 @@ export function extractSearchWords(query: string): string[] {
 }
 
 /**
+ * Upstream rate corrections. The package still lists cement (heading 2523) at 5%;
+ * it has been 18% since 22 Sep 2025 (CBIC Central Tax (Rate) notifications 09/2025
+ * and 10/2025). Remove an entry once the package carries the right rate.
+ */
+const GST_RATE_OVERRIDES: Record<string, number> = { "2523": 18 };
+
+export function applyGstRateOverride(hsnCode: string, igstRate: number): number {
+  const heading = Object.keys(GST_RATE_OVERRIDES).find((h) => hsnCode.startsWith(h));
+  return heading ? GST_RATE_OVERRIDES[heading]! : igstRate;
+}
+
+/**
  * Build the HSN/SAC master entries from the hsn-code-package npm package.
  * This is the single source of truth — no curated JSON file, no hardcoded data.
  *
@@ -82,7 +93,7 @@ function buildMasterFromPackage(): HsnGstEntry[] {
     entries.push({
       hsnCode: r.code,
       description: desc,
-      gstRate: r.igstRate,
+      gstRate: applyGstRateOverride(r.code, r.igstRate),
       category: "Goods",
       sacCode: null,
     });
@@ -303,6 +314,80 @@ export async function seedHsnGstRates(): Promise<{ created: number; updated: num
 }
 
 /**
+ * Decide which materials should take a new GST rate after the HSN master
+ * changes. Pure — the DB-facing relink wraps this in its transaction.
+ *
+ *   - A material with its own `hsnCode` takes the master rate for that
+ *     code (the rate follows the code under GST law).
+ *   - A material without a resolvable HSN follows its category's default:
+ *     if the category just moved old→new and the material still sits at
+ *     the old rate it was inheriting the default, so it moves too.
+ *   - A material on any other rate than its category's *current* rate is
+ *     a deliberate override — left alone and counted in `overrides` so
+ *     the report surfaces it (can't prove stale vs intentional).
+ */
+export function planMaterialRateUpdates(
+  materials: {
+    id: string;
+    code: string;
+    name: string;
+    hsnCode: string | null;
+    gstRate: Decimal;
+    categoryId: string;
+  }[],
+  hsnMap: Map<string, number>,
+  categoryChanges: Map<string, { oldRate: number; newRate: number }>,
+  categoryRateById: Map<string, number | null>,
+): {
+  updates: { id: string; gstRate: Decimal }[];
+  changes: {
+    materialId: string;
+    code: string;
+    name: string;
+    hsnCode: string | null;
+    oldRate: number;
+    newRate: number;
+    via: "hsn" | "category";
+  }[];
+  overrides: number;
+} {
+  const updates: { id: string; gstRate: Decimal }[] = [];
+  const changes: {
+    materialId: string;
+    code: string;
+    name: string;
+    hsnCode: string | null;
+    oldRate: number;
+    newRate: number;
+    via: "hsn" | "category";
+  }[] = [];
+  let overrides = 0;
+
+  for (const m of materials) {
+    const currentRate = m.gstRate.toNumber();
+    const masterRate = m.hsnCode ? hsnMap.get(m.hsnCode) : undefined;
+    if (masterRate != null) {
+      if (currentRate !== masterRate) {
+        updates.push({ id: m.id, gstRate: new Decimal(masterRate) });
+        changes.push({ materialId: m.id, code: m.code, name: m.name, hsnCode: m.hsnCode, oldRate: currentRate, newRate: masterRate, via: "hsn" });
+      }
+      continue;
+    }
+    const catChange = categoryChanges.get(m.categoryId);
+    if (catChange && currentRate === catChange.oldRate) {
+      updates.push({ id: m.id, gstRate: new Decimal(catChange.newRate) });
+      changes.push({ materialId: m.id, code: m.code, name: m.name, hsnCode: m.hsnCode, oldRate: currentRate, newRate: catChange.newRate, via: "category" });
+      continue;
+    }
+    const catRate = categoryRateById.get(m.categoryId);
+    if (catRate != null && currentRate !== catRate) {
+      overrides++;
+    }
+  }
+  return { updates, changes, overrides };
+}
+
+/**
  * Relink category GST rates from the HSN master.
  *
  * After `seedHsnGstRates()` updates the `HsnGstRate` table with the latest
@@ -313,6 +398,12 @@ export async function seedHsnGstRates(): Promise<{ created: number; updated: num
  *   1. Look up the current GST rate from `HsnGstRate`.
  *   2. If it differs from the category's cached `gstRate`, update the category.
  *   3. Record the change in the report.
+ *
+ * The same transaction then propagates to `Material` rows via
+ * `planMaterialRateUpdates` — the category rate is only a default, while
+ * PO/quote/payment paths read `Material.gstRate` directly, so a master
+ * correction that stopped at the category would leave purchase forms
+ * auto-filling the old rate forever.
  *
  * **Non-disruptive design:**
  *   - All updates run inside a single Serializable transaction with retry,
@@ -331,16 +422,51 @@ export async function relinkCategoryGstRates(): Promise<{
   updated: number;
   changes: { categoryId: string; categoryName: string; hsnCode: string; oldRate: number; newRate: number }[];
   orphans: { categoryId: string; categoryName: string; hsnCode: string }[];
+  materialsChecked: number;
+  materialsUpdated: number;
+  materialOverrides: number;
+  materialChanges: {
+    materialId: string;
+    code: string;
+    name: string;
+    hsnCode: string | null;
+    oldRate: number;
+    newRate: number;
+    via: "hsn" | "category";
+  }[];
+  materialChangesTruncated: number;
 }> {
+  const emptyReport = {
+    checked: 0,
+    updated: 0,
+    changes: [] as { categoryId: string; categoryName: string; hsnCode: string; oldRate: number; newRate: number }[],
+    orphans: [] as { categoryId: string; categoryName: string; hsnCode: string }[],
+    materialsChecked: 0,
+    materialsUpdated: 0,
+    materialOverrides: 0,
+    materialChanges: [] as {
+      materialId: string; code: string; name: string; hsnCode: string | null;
+      oldRate: number; newRate: number; via: "hsn" | "category";
+    }[],
+    materialChangesTruncated: 0,
+  };
   try {
     // ── Phase 1: Read all data (no locks held) ──
     const categories = await prisma.materialCategory.findMany({
       where: { hsnCode: { not: null }, deletedAt: null },
       select: { id: true, name: true, hsnCode: true, gstRate: true },
     });
+    const allCategories = await prisma.materialCategory.findMany({
+      where: { deletedAt: null },
+      select: { id: true, gstRate: true },
+    });
+    const materials = await prisma.material.findMany({
+      where: { deletedAt: null },
+      select: { id: true, code: true, name: true, hsnCode: true, gstRate: true, categoryId: true },
+    });
 
-    if (categories.length === 0) {
-      return { checked: 0, updated: 0, changes: [], orphans: [] };
+    if (categories.length === 0 && materials.length === 0) {
+      return emptyReport;
     }
 
     const hsnCodes = [...new Set(categories.map((c) => c.hsnCode!).filter(Boolean))];
@@ -375,8 +501,33 @@ export async function relinkCategoryGstRates(): Promise<{
       }
     }
 
+    // ── Phase 2b: Compute material updates (pure, no DB writes) ──
+    // Extend the HSN map with codes only materials carry, then plan.
+    const materialHsnCodes = [
+      ...new Set(
+        materials
+          .map((m) => m.hsnCode)
+          .filter((h): h is string => !!h && !hsnMap.has(h)),
+      ),
+    ];
+    if (materialHsnCodes.length > 0) {
+      const extraRows = await prisma.hsnGstRate.findMany({
+        where: { hsnCode: { in: materialHsnCodes } },
+        select: { hsnCode: true, gstRate: true },
+      });
+      for (const r of extraRows) hsnMap.set(r.hsnCode, r.gstRate.toNumber());
+    }
+    const categoryChangeById = new Map(changes.map((c) => [c.categoryId, c]));
+    const categoryRateById = new Map<string, number | null>(
+      allCategories.map((c) => [
+        c.id,
+        categoryChangeById.get(c.id)?.newRate ?? (c.gstRate ? c.gstRate.toNumber() : null),
+      ]),
+    );
+    const materialPlan = planMaterialRateUpdates(materials, hsnMap, categoryChangeById, categoryRateById);
+
     // ── Phase 3: Apply all updates atomically ──
-    if (updates.length > 0) {
+    if (updates.length > 0 || materialPlan.updates.length > 0) {
       await withSerializableTransaction(async (tx) => {
         for (const u of updates) {
           await tx.materialCategory.update({
@@ -384,15 +535,31 @@ export async function relinkCategoryGstRates(): Promise<{
             data: { gstRate: u.gstRate },
           });
         }
+        for (const u of materialPlan.updates) {
+          await tx.material.update({
+            where: { id: u.id },
+            data: { gstRate: u.gstRate, version: { increment: 1 } },
+          });
+        }
       });
     }
 
-    return { checked: categories.length, updated: changes.length, changes, orphans };
+    return {
+      checked: categories.length,
+      updated: changes.length,
+      changes,
+      orphans,
+      materialsChecked: materials.length,
+      materialsUpdated: materialPlan.updates.length,
+      materialOverrides: materialPlan.overrides,
+      materialChanges: materialPlan.changes.slice(0, 100),
+      materialChangesTruncated: Math.max(0, materialPlan.changes.length - 100),
+    };
   } catch (err) {
     // Never throw from relink — the cron job must not crash.
     // Return an empty report so the caller can continue.
     console.error("[relinkCategoryGstRates] failed (non-fatal):", err);
-    return { checked: 0, updated: 0, changes: [], orphans: [] };
+    return emptyReport;
   }
 }
 

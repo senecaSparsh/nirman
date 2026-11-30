@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+[ "${VERIFY_WRITES_SRG_GL:-0}" = "1" ] || { echo "refusing: this script writes fake transactions into the dev database that holds SRG REALCON books. Set VERIFY_WRITES_SRG_GL=1 only on a scratch database." >&2; exit 2; }
 # Material-sale → return chain verification — proves the fd400362 fix
 # live: a PARTIAL return reverses only the returned fraction of revenue,
 # GST, and COGS — never the whole sale's journals.

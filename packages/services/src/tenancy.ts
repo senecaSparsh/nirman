@@ -1321,8 +1321,8 @@ export async function markOverdueRentPayments(companyId?: string): Promise<{ mar
  * Check all active tenancies for overdue rent and send reminders.
  * Called by a cron job or manual trigger.
  */
-export async function sendRentDueReminders(companyId?: string) {
-  const now = new Date();
+/** Candidate selection shared by send + preview (read-only). */
+async function overdueRentReminderCandidates(companyId: string | undefined, now: Date) {
   const overduePayments = await prisma.rentalPayment.findMany({
     where: {
       status: "OVERDUE",
@@ -1363,6 +1363,31 @@ export async function sendRentDueReminders(companyId?: string) {
       .map((l) => (l.metadata as { paymentId?: string } | null)?.paymentId)
       .filter((v): v is string => Boolean(v)),
   );
+  return { overduePayments, failedOrQueued };
+}
+
+/** Read-only preview of what sendRentDueReminders would contact — for confirm dialogs. */
+export async function previewRentDueReminders(companyId?: string) {
+  const now = new Date();
+  const { overduePayments, failedOrQueued } = await overdueRentReminderCandidates(companyId, now);
+  const eligible = overduePayments.filter(
+    (p) => !failedOrQueued.has(p.id) && Boolean(p.tenancy.tenantPhone ?? p.tenancy.tenantEmail),
+  );
+  return {
+    count: eligible.length,
+    totalAmount: eligible.reduce((s, p) => s + Number(p.amount), 0),
+    sample: eligible.slice(0, 5).map((p) => ({
+      tenantName: p.tenancy.tenantName,
+      amount: Number(p.amount),
+      dueDate: p.dueDate,
+      channel: p.tenancy.tenantPhone ? "WHATSAPP" : "EMAIL",
+    })),
+  };
+}
+
+export async function sendRentDueReminders(companyId?: string) {
+  const now = new Date();
+  const { overduePayments, failedOrQueued } = await overdueRentReminderCandidates(companyId, now);
 
   let sent = 0;
   for (const p of overduePayments) {

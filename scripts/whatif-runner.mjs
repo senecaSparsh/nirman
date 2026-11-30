@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+if (process.env.ALLOW_DEV_DB_WRITES !== "1") { console.error("refusing: this script writes to the dev database that holds SRG REALCON's books. Set ALLOW_DEV_DB_WRITES=1 only against a scratch database."); process.exit(2); }
 /**
  * whatif-runner.mjs — the "what if" ledger, tested live against the prod build.
  * Each scenario is the kind of thing that breaks a real deployment; we run it

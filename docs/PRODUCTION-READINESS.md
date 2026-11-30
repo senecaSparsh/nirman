@@ -160,7 +160,7 @@ server-side. Every route calls `requirePermission`/`requireUser` —
 
 Deny-by-default serialization: `pickEmployeeRoster`/`redactEmployeeRow`
 allowlist; new schema columns are invisible until added. Enforced by
-`employee-serialization.test.ts`. The H1 wall hides top-tier dossiers even
+`employee-serialization.test.ts` in CI (web suite added 2026-10-30). The H1 wall hides top-tier dossiers even
 from delegated owners.
 
 **Q: Injection / XSS / CSRF / clickjacking?**
@@ -184,8 +184,8 @@ from delegated owners.
 if `AUTH_BYPASS=true` in production. `INTEGRATION_ENCRYPTION_KEY` encrypts
 stored integration credentials (AES-256).
 
-**Q: What's missing?** Named risk — no automated dependency-vuln gate in CI
-(Snyk/Dependabot not wired; `pnpm audit` is manual). Rotation procedure for
+**Q: What's missing?** Dependency gate: the CI `audit` job blocks critical advisories in
+production dependencies (added 2026-10-30). High advisories are reported, not blocking. Rotation procedure for
 secrets is documented in `docs/RUNBOOK.md` §secrets-rotation. See gaps list.
 
 ## 6. Data protection & recovery 🔴 _pre-launch gate_
@@ -264,7 +264,8 @@ DB, only NODE_ENV=test). Playwright e2e suite (`e2e`, `e2e:smoke`,
 `e2e:flows`) plus 300+ manual QA screenshots in `TESTING_FINDINGS.md`.
 
 **Q: What's missing?** Named risk — e2e runs are manual, not CI-gated
-(Playwright suite exists but isn't in `ci.yml`). No load test (k6 plan
+(the web unit suite is in CI as of 2026-10-30 and fully green — 2,764 tests;
+the Playwright suite exists but isn't in `ci.yml`). No load test (k6 plan
 drafted in `docs/PERFORMANCE.md` Phase 4). Both tracked as gaps.
 
 ## 10. Dependencies & third parties
@@ -297,15 +298,21 @@ precisely so the system is explainable without the author.
 
 ## 12. Gaps ledger (named risks, each with an owner-able fix)
 
-| #   | Gap                        | Severity | Mitigation / fix                                           |
-| --- | -------------------------- | -------- | ---------------------------------------------------------- |
-| G1  | No dependency-vuln CI gate | Medium   | Add `pnpm audit --prod` step or Dependabot config          |
-| G2  | Playwright e2e not in CI   | Medium   | Add `e2e:smoke` job (staging env required)                 |
-| G3  | No metrics time-series     | Low      | Sentry+ErrorLog suffice at scale; Prometheus at 10x        |
-| G4  | No canary deploys          | Low      | Single-node; health-gated rolling restart compensates      |
-| G5  | Off-site backups opt-in    | **High** | Set `RCLONE_REMOTE` + B2 creds in Coolify — one toggle     |
-| G6  | No load test               | Low      | k6 plan ready in `docs/PERFORMANCE.md` Phase 4             |
-| G7  | Node version unpinned      | Low      | `.nvmrc` + `engines` added (was 22-Docker vs 23-dev drift) |
+| #   | Gap                        | Severity | Mitigation / fix                                            |
+| --- | -------------------------- | -------- | ----------------------------------------------------------- |
+| G1  | No dependency-vuln CI gate | Closed   | CI `audit` job blocks critical prod advisories (2026-10-30) |
+| G2  | Playwright e2e not in CI   | Medium   | Add `e2e:smoke` job (staging env required)                  |
+| G3  | No metrics time-series     | Low      | Sentry+ErrorLog suffice at scale; Prometheus at 10x         |
+| G4  | No canary deploys          | Low      | Single-node; health-gated rolling restart compensates       |
+| G5  | Off-site backups opt-in    | Closed   | `RCLONE_REMOTE` set; off-site upload verified 2026-10-30    |
+| G6  | No load test               | Low      | k6 plan ready in `docs/PERFORMANCE.md` Phase 4              |
+| G7  | Node version unpinned      | Low      | `.nvmrc` + `engines` added (was 22-Docker vs 23-dev drift)  |
 
-**Pre-launch gates** (the 🔴 sections): all answered; G5 is the only gate
-that requires an operator action outside the repo.
+**Pre-launch gates** (the 🔴 sections): all answered. G1 and G5 are closed. Still open: email authentication
+(SPF/DKIM/PTR, `docs/DELIVERABILITY.md`) and the gaps below.
+
+**Added 2026-10-30:**
+
+- G8: web unit tests not in CI — closed same day: 12 stale failures fixed, `pnpm --filter web test` added to the `test` job (LAUNCH-BOARD Now #4).
+- G9: SMS ingest and outbox models missing from the tenant scope registry — closed: registered in `KNOWN_UNSCOPABLE` (LAUNCH-BOARD Now #5).
+- G10: 22 high advisories in the production install, including `vitest` via `better-auth` (LAUNCH-BOARD Next #11). Medium.

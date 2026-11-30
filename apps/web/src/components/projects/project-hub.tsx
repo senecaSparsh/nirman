@@ -30,6 +30,7 @@ import { LegalDocsSection } from "@/components/legal/legal-docs-section";
 import { AttachmentList } from "@/components/attachments/attachment-list";
 import { ProjectCostFormDialog } from "@/components/finance/project-cost-form-dialog";
 import { EscrowWithdrawalDialog } from "@/components/projects/escrow-withdrawal-dialog";
+import { BocwCessPaymentDialog } from "@/components/projects/bocw-cess-payment-dialog";
 import { useTabParam } from "@/lib/use-tab-param";
 import { useTrackRecent } from "@/lib/use-recently-viewed";
 import { useHydratedDate } from "@/lib/use-hydrated-date";
@@ -65,13 +66,25 @@ export type ProjectHubData = {
     escrowAccountNo?: string | null;
     escrowCollected?: number;
     escrowLedgerBalance?: number;
+    escrowWithdrawnTotal?: number;
     escrowRequired?: number;
     escrowWithdrawals?: {
       id: string; withdrawalNo: number; amount: number; purpose: string;
       engineerName: string; architectName: string; caName: string;
-      certificateUrl: string | null; status: string; createdAt: string;
+      certificateUrl: string | null; certifiedCumulativeLimit: number | null;
+      status: string; createdAt: string;
     }[];
     escrowSpent?: number;
+    // BOCW cess (D27) — state welfare-board assessment + payments
+    bocwCessRate?: number | null;
+    bocwCessRegNo?: string | null;
+    bocwAssessedDue?: number | null;
+    bocwPaid?: number;
+    bocwOutstanding?: number | null;
+    bocwPayments?: {
+      id: string; amount: number; paymentDate: string;
+      challanNo: string | null; notes: string | null; status: string;
+    }[];
     lciThreshold: number | null;
     // Possession tracking
     isPossessed?: boolean;
@@ -175,6 +188,7 @@ export type ProjectHubData = {
   // ── Legal documents (permissions, licenses, NOCs, certificates, ATS) ──
   legalDocs?: import("@/components/legal/legal-docs-section").LegalDocRow[];
   canManageLegal?: boolean;
+  canManageFinance?: boolean;
   canManage?: boolean;
   canReallocate?: boolean;
   quickActionPerms?: {
@@ -224,6 +238,7 @@ export function ProjectHub({
   const [possessionSubmitting, setPossessionSubmitting] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [withdrawalOpen, setWithdrawalOpen] = useState(false);
+  const [cessOpen, setCessOpen] = useState(false);
   const now = useHydratedDate();
 
   const reraDays = useMemo(() => {
@@ -354,14 +369,11 @@ export function ProjectHub({
               </button>
             )}
             <div className="text-muted-foreground">
-              Cleared collections {formatCurrency(project.escrowCollected ?? 0)} · minimum escrow balance required {formatCurrency(project.escrowRequired ?? 0)} (70%)
+              Cleared collections {formatCurrency(project.escrowCollected ?? 0)} · 70% designated-account deposit target {formatCurrency(project.escrowRequired ?? 0)} (not a current-balance requirement)
             </div>
             {project.escrowLedgerBalance != null && (
               <div className="text-muted-foreground">
-                Escrow ledger balance {formatCurrency(project.escrowLedgerBalance)}
-                {project.escrowLedgerBalance < (project.escrowRequired ?? 0) && (
-                  <span className="text-warning"> — below the 70% requirement</span>
-                )}
+                Current escrow ledger balance {formatCurrency(project.escrowLedgerBalance)} (after posted withdrawals)
               </div>
             )}
             {(project.escrowSpent ?? 0) > 0 && (() => {
@@ -370,9 +382,9 @@ export function ProjectHub({
               const pct = required > 0 ? Math.round((spent / required) * 100) : 0;
               return (
                 <div className="text-muted-foreground">
-                  Construction spend {formatCurrency(spent)} · {pct}% of the escrowed requirement — withdrawals stay eligible up to certified cost
+                  Construction spend {formatCurrency(spent)} · {pct}% of the escrowed requirement — context only; the signed certificate sets the withdrawal cap
                   {required > 0 && spent < required * 0.5 && (
-                    <span className="text-warning"> · low certified spend vs escrowed collections</span>
+                    <span className="text-warning"> · low recorded construction spend vs escrowed collections</span>
                   )}
                 </div>
               );
@@ -385,11 +397,14 @@ export function ProjectHub({
                 {(project.escrowWithdrawals ?? []).map((w) => (
                   <div key={w.id} className="flex items-baseline justify-between gap-2 text-muted-foreground">
                     <span className={w.status === "VOID" ? "line-through opacity-60" : ""}>
-                      #{w.withdrawalNo} {formatCurrency(w.amount)} — {w.purpose}
+                      #{w.withdrawalNo} {formatCurrency(w.amount)} — {w.purpose}{w.certifiedCumulativeLimit != null ? ` · Cap ${formatCurrency(w.certifiedCumulativeLimit)}` : " · legacy cap not recorded"}
                     </span>
                     <span className="flex shrink-0 items-center gap-2 text-xs">
-                      {w.engineerName} · {w.architectName} · {w.caName}{w.certificateUrl ? " 📄" : ""}
-                      {w.status !== "VOID" && (
+                      {w.engineerName} · {w.architectName} · {w.caName}
+                      {data.canManageFinance && w.certificateUrl?.toLowerCase().startsWith("https://") && (
+                        <a href={w.certificateUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open signed certificate for withdrawal #${w.withdrawalNo}`} className="text-primary hover:underline">Certificate</a>
+                      )}
+                      {w.status !== "VOID" && data.canManageFinance && (
                         <button
                           type="button"
                           className="text-destructive hover:underline"
@@ -414,7 +429,7 @@ export function ProjectHub({
               </div>
             )}
             <div className="mt-1 flex gap-3">
-              {project.escrowAccountNo && (project.escrowLedgerBalance ?? 0) > 0 && (
+              {data.canManageFinance && project.escrowAccountNo && (project.escrowLedgerBalance ?? 0) > 0 && (
                 <button
                   type="button"
                   onClick={() => setWithdrawalOpen(true)}
@@ -439,15 +454,101 @@ export function ProjectHub({
               onOpenChange={setWithdrawalOpen}
               projectId={project.id}
               escrowBalance={project.escrowLedgerBalance ?? 0}
+              alreadyWithdrawn={project.escrowWithdrawnTotal ?? 0}
             />
-            {/* BOCW cess — 1% of the construction cost owed to the state
-                welfare board. Ledgered spend is the running proxy; the cess is
-                actually assessed on the sanctioned estimate, so flag both. */}
-            {(project.escrowSpent ?? 0) > 0 && (
+          </div>
+        </div>
+      )}
+
+      {/* BOCW cess (D27) — 1–2% of construction cost owed to the state
+          welfare board (BOCW Cess Act 1996), self-assessed per project.
+          Shows the ledgered estimate until a rate is configured, then the
+          assessed due vs payments. */}
+      {(project.bocwCessRate != null || (project.escrowSpent ?? 0) > 0) && (
+        <div className="flex items-start gap-2 rounded-md border border-border bg-surface-muted/40 px-3 py-2">
+          <Landmark className="h-4 w-4 shrink-0 mt-0.5 text-muted-foreground" />
+          <div className="min-w-0 flex-1 text-caption">
+            <div className="font-medium text-foreground">BOCW cess — welfare board</div>
+            {project.bocwCessRegNo && (
+              <div className="text-muted-foreground">Registration: {project.bocwCessRegNo}</div>
+            )}
+            {project.bocwCessRate != null ? (
+              <>
+                <div className="text-muted-foreground">
+                  Rate {project.bocwCessRate}% of construction cost
+                  {project.bocwAssessedDue != null && <> · assessed due {formatCurrency(project.bocwAssessedDue)}</>}
+                  {project.bocwAssessedDue == null && <span className="text-warning"> · project cost not computed yet</span>}
+                </div>
+                <div className="text-muted-foreground">
+                  Paid {formatCurrency(project.bocwPaid ?? 0)}
+                  {project.bocwOutstanding != null && (
+                    <>
+                      {" · outstanding "}{formatCurrency(project.bocwOutstanding)}
+                      {project.bocwOutstanding > 0 && (
+                        <span className="text-warning"> — late payment draws 2%/month interest</span>
+                      )}
+                    </>
+                  )}
+                </div>
+              </>
+            ) : (
               <div className="text-muted-foreground">
-                Est. BOCW cess {formatCurrency(Math.round((project.escrowSpent ?? 0) * 0.01 * 100) / 100)} (1% of construction cost to date)
+                Est. BOCW cess {formatCurrency(Math.round((project.escrowSpent ?? 0) * 0.01 * 100) / 100)} (1% of construction cost to date) ·{" "}
+                <button type="button" onClick={() => setEditOpen(true)} className="text-warning hover:underline">
+                  set the cess rate in project settings
+                </button>
               </div>
             )}
+            {(project.bocwPayments ?? []).length > 0 && (
+              <div className="mt-1 space-y-0.5">
+                {(project.bocwPayments ?? []).map((p) => (
+                  <div key={p.id} className="flex items-baseline justify-between gap-2 text-muted-foreground">
+                    <span className={p.status === "VOID" ? "line-through opacity-60" : ""}>
+                      {formatCurrency(p.amount)} — {p.paymentDate.slice(0, 10)}
+                    </span>
+                    <span className="flex shrink-0 items-center gap-2 text-xs">
+                      {p.challanNo ?? "no challan"}
+                      {p.status !== "VOID" && (
+                        <button
+                          type="button"
+                          className="text-destructive hover:underline"
+                          onClick={async () => {
+                            const reason = window.prompt("Reason for voiding this cess payment");
+                            if (!reason) return;
+                            const res = await fetch(`/api/projects/${project.id}/bocw-cess`, {
+                              method: "DELETE",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ paymentId: p.id, voidReason: reason }),
+                            });
+                            if (res.ok) { toast.success("Cess payment voided — ledger reversed"); router.refresh(); }
+                            else { const d = await res.json().catch(() => ({})); toast.error(d.error ?? "Failed to void"); }
+                          }}
+                        >
+                          void
+                        </button>
+                      )}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {project.bocwCessRate != null && (
+              <div className="mt-1 flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setCessOpen(true)}
+                  className="text-xs font-medium text-primary hover:underline"
+                >
+                  Record cess payment
+                </button>
+              </div>
+            )}
+            <BocwCessPaymentDialog
+              open={cessOpen}
+              onOpenChange={setCessOpen}
+              projectId={project.id}
+              outstanding={project.bocwOutstanding ?? null}
+            />
           </div>
         </div>
       )}
@@ -1473,7 +1574,7 @@ function FinanceTab({ data }: { data: ProjectHubData }) {
   const units = data.builtUnits;
   // "Sold" = has an active sale (unit may be RESERVED during staged sale flow)
   const soldUnits = units.filter((u) => u.saleId != null);
-  const availableUnits = units.filter((u) => u.status === "AVAILABLE");
+  const availableUnits = units.filter((u) => u.status === "AVAILABLE" && u.saleId == null);
   const soldPct = units.length > 0 ? (soldUnits.length / units.length) * 100 : 0;
   const avgSalePrice = soldUnits.length > 0 ? soldUnits.reduce((s, u) => s + toNum((u.askingPrice ?? 0)), 0) / soldUnits.length : 0;
   const soldArea = soldUnits.reduce((s, u) => s + toNum(u.area), 0);

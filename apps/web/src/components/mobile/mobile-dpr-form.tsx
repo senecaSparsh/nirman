@@ -635,7 +635,8 @@ export function MobileDprForm({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Failed to submit DPR");
       haptic([10, 40, 80]);
-      toast.success(editingDprId ? "DPR updated" : "DPR submitted");
+      if (data.autoApproveError) toast.warning(`DPR saved, but final approval didn't go through: ${data.autoApproveError}`);
+      else toast.success(editingDprId ? "DPR updated" : "DPR submitted");
       // Bust the briefing cache — home still showed "Submit DPR" otherwise.
       void mutate("/api/briefing");
       // Record smart defaults for next time

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+[ "${VERIFY_WRITES_SRG_GL:-0}" = "1" ] || { echo "refusing: this script writes fake transactions into the dev database that holds SRG REALCON books. Set VERIFY_WRITES_SRG_GL=1 only on a scratch database." >&2; exit 2; }
 # Run every end-to-end chain verifier against the dev server + database.
 # Each script hits the REAL HTTP APIs (cookie auth) and asserts at the
 # movement + journal + status level via psql. Together they cover:

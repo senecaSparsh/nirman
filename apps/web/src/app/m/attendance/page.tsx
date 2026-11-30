@@ -77,6 +77,7 @@ export default function MobileAttendancePage({
           status: r.status,
           tier: r.tier,
           dprApproved: r.dprApproved,
+          pendingDprId: r.pendingDprId,
           checkIn: r.checkIn?.toTimeString().slice(0, 5) ?? null,
           checkOut: r.checkOut?.toTimeString().slice(0, 5) ?? null}));
 

@@ -39,6 +39,9 @@ export type ProjectFormValues = {
   // ── RERA escrow (70% designated account) ──
   escrowBankName?: string | null;
   escrowAccountNo?: string | null;
+  // ── BOCW cess (welfare board) ──
+  bocwCessRate?: number | null;
+  bocwCessRegNo?: string | null;
   // ── LCI threshold override ──
   lciThreshold?: number | null;
 };
@@ -96,6 +99,8 @@ export function ProjectFormDialog({
     reraWebsiteUrl: initial?.reraWebsiteUrl ?? "",
     escrowBankName: initial?.escrowBankName ?? "",
     escrowAccountNo: initial?.escrowAccountNo ?? "",
+    bocwCessRate: initial?.bocwCessRate ?? undefined,
+    bocwCessRegNo: initial?.bocwCessRegNo ?? "",
     lciThreshold: initial?.lciThreshold ?? undefined,
   });
 
@@ -341,6 +346,28 @@ export function ProjectFormDialog({
                 value={form.escrowAccountNo ?? ""}
                 onChange={(e) => set("escrowAccountNo", e.target.value)}
                 placeholder="Account number"
+              />
+            </Field>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="BOCW cess rate (%)" hint="State welfare board — 1–2% of construction cost (BOCW Cess Act 1996)">
+              <Input
+                id="p-bocw-rate"
+                type="number"
+                min="0"
+                max="2"
+                step="0.01"
+                value={form.bocwCessRate ?? ""}
+                onChange={(e) => set("bocwCessRate", e.target.value === "" ? null : Number(e.target.value))}
+                placeholder="e.g. 1"
+              />
+            </Field>
+            <Field label="BOCW registration no." hint="Welfare-board registration for this site">
+              <Input
+                id="p-bocw-reg"
+                value={form.bocwCessRegNo ?? ""}
+                onChange={(e) => set("bocwCessRegNo", e.target.value)}
+                placeholder="Registration number"
               />
             </Field>
           </div>

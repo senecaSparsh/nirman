@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { getActingRole, getCompany, getUserRole, getEffectivePermissions, getCurrentUser, toNum, scopeWhere } from "@/lib/server";
 import { PERM, holdsPermission } from "@/lib/roles";
+import { actionableApprovalCounts } from "@/lib/approval-actionable";
 import { formatCurrencyCompact, formatNumber, formatDate } from "@/lib/utils";
 import { TallySyncButton } from "@/components/mobile/tally-sync-button";
 import { MobileEmptyState } from "@/components/mobile/v2/primitives";
@@ -63,10 +64,6 @@ async function AttentionContent() {
   // approvals queue — you can't approve your own submissions).
   const canApprovePo = holdsPermission(role, PERM.PO_APPROVE, overrides);
   const canApproveReq = holdsPermission(role, PERM.REQUISITION_APPROVE, overrides);
-  const canApproveGatePass = holdsPermission(role, PERM.GATE_PASS_APPROVE, overrides);
-  const canApproveDpr = holdsPermission(role, PERM.DPR_APPROVE_SUB_ADMIN, overrides) || holdsPermission(role, PERM.DPR_APPROVE_ADMIN, overrides);
-  const canApproveExpense = holdsPermission(role, PERM.EXPENSE_APPROVE, overrides);
-  const canApproveRa = holdsPermission(role, PERM.RA_APPROVE, overrides);
   const canViewProcurement = holdsPermission(role, PERM.PROCUREMENT_VIEW, overrides);
   const canViewInventory = holdsPermission(role, PERM.INVENTORY_VIEW, overrides);
   const canViewProjectControl = holdsPermission(role, PERM.PROJECT_CONTROL_VIEW, overrides);
@@ -74,19 +71,18 @@ async function AttentionContent() {
   const canViewAssets = holdsPermission(role, PERM.ASSETS_VIEW, overrides);
 
   const [
+    approvalCounts,
     draftPOs,
     pendingReqs,
-    pendingGatePasses,
-    pendingDprs,
-    pendingExpenses,
-    pendingClaims,
-    pendingRaBills,
     overduePOs,
     lowStock,
     tallyStats,
     overBudgetProjects,
     leaseExpiry,
   ] = await Promise.all([
+    // The badge/briefing/queue all use this helper — the pills and section
+    // headers here must show the same numbers or "N things need you" drifts.
+    actionableApprovalCounts(company.id),
     canApprovePo
       ? prisma.purchaseOrder.findMany({
           where: { ...await scopeWhere("PurchaseOrder"), companyId: company.id, status: "DRAFT", createdById: hideSelf ? { not: userId } : undefined },
@@ -103,31 +99,6 @@ async function AttentionContent() {
           include: { project: { select: { id: true, name: true } } },
         })
       : Promise.resolve([]),
-    canApproveGatePass
-      ? prisma.gatePass.count({
-          where: { ...await scopeWhere("GatePass"), companyId: company.id, status: "PENDING", submittedById: hideSelf ? { not: userId } : undefined },
-        })
-      : Promise.resolve(0),
-    canApproveDpr
-      ? prisma.dailyProgressReport.count({
-          where: { ...await scopeWhere("DailyProgressReport"), companyId: company.id, approvalStatus: { in: ["SUBMITTED", "SUB_ADMIN_APPROVED"] }, submittedById: hideSelf ? { not: userId } : undefined },
-        })
-      : Promise.resolve(0),
-    canApproveExpense
-      ? prisma.expense.count({
-          where: { ...await scopeWhere("Expense"), companyId: company.id, status: "PENDING", submittedById: hideSelf ? { not: userId } : undefined },
-        })
-      : Promise.resolve(0),
-    canApproveExpense
-      ? prisma.expenseClaim.count({
-          where: { ...await scopeWhere("ExpenseClaim"), companyId: company.id, status: "SUBMITTED", claimantId: hideSelf ? { not: userId } : undefined, ...await scopeWhere("ExpenseClaim", {}) },
-        })
-      : Promise.resolve(0),
-    canApproveRa
-      ? prisma.raBill.count({
-          where: { ...await scopeWhere("RaBill"), companyId: company.id, status: "SUBMITTED", createdById: hideSelf ? { not: userId } : undefined, submittedById: hideSelf ? { not: userId } : undefined },
-        })
-      : Promise.resolve(0),
     canViewProcurement
       ? prisma.purchaseOrder.findMany({
           where: { ...await scopeWhere("PurchaseOrder"),
@@ -177,7 +148,7 @@ async function AttentionContent() {
     .filter((p) => p.overrun > 0)
     .sort((a, b) => b.overrun - a.overrun);
 
-  const approvalCount = draftPOs.length + pendingReqs.length + pendingGatePasses + pendingDprs + pendingExpenses + pendingClaims + pendingRaBills;
+  const approvalCount = approvalCounts.total;
   const totalAlerts =
     approvalCount + overduePOs.length + lowStock.length + overBudget.length + tallyStats.pending + leaseExpiry.length;
 
@@ -253,7 +224,7 @@ async function AttentionContent() {
           {draftPOs.length > 0 ? (
             <div className="mb-2">
               <p className="text-m-caption font-bold uppercase tracking-wide mb-1.5 px-1" style={{ color: "var(--color-ink-500)" }}>
-                Purchase Orders ({draftPOs.length})
+                Purchase Orders ({approvalCounts.po})
               </p>
               <div className="flex flex-col gap-1.5">
                 {draftPOs.slice(0, 5).map((po) => (
@@ -267,13 +238,13 @@ async function AttentionContent() {
                     icon={<ClipboardCheck className="size-3" />}
                   />
                 ))}
-                {draftPOs.length > 5 ? (
+                {approvalCounts.po > 5 ? (
                   <Link
                     href="/m/approvals"
                     className="text-m-caption font-semibold text-center py-1.5 text-m-body press"
                     style={{ color: "var(--color-ink-600)" }}
                   >
-                    +{draftPOs.length - 5} more draft POs
+                    +{approvalCounts.po - Math.min(draftPOs.length, 5)} more draft POs
                   </Link>
                 ) : null}
               </div>
@@ -284,7 +255,7 @@ async function AttentionContent() {
           {pendingReqs.length > 0 ? (
             <div>
               <p className="text-m-caption font-bold uppercase tracking-wide mb-1.5 px-1" style={{ color: "var(--color-ink-500)" }}>
-                Indents ({pendingReqs.length})
+                Indents ({approvalCounts.req})
               </p>
               <div className="flex flex-col gap-1.5">
                 {pendingReqs.slice(0, 5).map((req) => (
@@ -298,13 +269,13 @@ async function AttentionContent() {
                     icon={<ClipboardCheck className="size-3" />}
                   />
                 ))}
-                {pendingReqs.length > 5 ? (
+                {approvalCounts.req > 5 ? (
                   <Link
                     href="/m/approvals"
                     className="text-m-caption font-semibold text-center py-1.5 text-m-body press"
                     style={{ color: "var(--color-ink-600)" }}
                   >
-                    +{pendingReqs.length - 5} more indents
+                    +{approvalCounts.req - Math.min(pendingReqs.length, 5)} more indents
                   </Link>
                 ) : null}
               </div>
@@ -313,11 +284,14 @@ async function AttentionContent() {
 
           {/* Other approval types — compact count rows */}
           {[
-            { label: "expenses", count: pendingExpenses },
-            { label: "expense claims", count: pendingClaims },
-            { label: "gate passes", count: pendingGatePasses },
-            { label: "DPRs", count: pendingDprs },
-            { label: "RA bills", count: pendingRaBills },
+            { label: "expenses", count: approvalCounts.expense },
+            { label: "expense claims", count: approvalCounts.claim },
+            { label: "gate passes", count: approvalCounts.gatePass },
+            { label: "DPRs", count: approvalCounts.dpr },
+            { label: "RA bills", count: approvalCounts.raBill },
+            { label: "leave requests", count: approvalCounts.leave },
+            { label: "advance requests", count: approvalCounts.advanceRequest },
+            { label: "punch corrections", count: approvalCounts.correctionRequest },
           ]
             .filter((t) => t.count > 0)
             .map((t) => (

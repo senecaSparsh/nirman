@@ -1,3 +1,4 @@
+if (process.env.ALLOW_TRUNCATE_DEV_DB !== "1") { console.error("refusing: this script TRUNCATES every table in the database it points at (all SRG REALCON data). Set ALLOW_TRUNCATE_DEV_DB=1 only on a scratch database."); process.exit(2); }
 /**
  * local-reset-srg.mjs — LOCAL DEV ONLY. Wipes ALL data from the database
  * and creates the 2 SRG REALCON admin accounts with a shared dev

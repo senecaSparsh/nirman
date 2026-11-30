@@ -123,6 +123,7 @@ test.describe("@flow Procurement: indent → PO → GRN", () => {
     const receive = await ctx.post(`/api/purchase-orders/${po.id}/receive`, {
       data: {
         notes: `${TEST_PREFIX} GRN`,
+        challanNumber: `${TEST_PREFIX}-CHALLAN`,
         lines: [
           {
             purchaseOrderLineId: lineId,
@@ -133,7 +134,7 @@ test.describe("@flow Procurement: indent → PO → GRN", () => {
         ],
       },
     });
-    expect(receive.status(), "receive goods").toBeLessThan(300);
+    expect(receive.status(), `receive goods: ${await receive.text()}`).toBeLessThan(300);
 
     // ── 11. Verify PO status updated to RECEIVED ───────────────────
     const poAfter = await ctx.get(`/api/purchase-orders/${po.id}`);

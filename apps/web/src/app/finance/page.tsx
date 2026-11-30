@@ -341,7 +341,7 @@ async function FinanceContent({ searchParams }: { searchParams: Promise<{ tab?: 
         stats={[
           { label: "Inventory", value: formatCurrency(toNum(inventoryVal)), hint: "Current value of material stock on hand, valued at moving average cost." },
           { label: "Unsold Assets", value: formatCurrency(toNum(unsoldAssets.total)), hint: "Book value of unsold land parcels and built units still in inventory." },
-          { label: "Revenue", value: formatCurrency(totalRevenue), hint: "Total sale price across all active (non-cancelled) sales." },
+          { label: "Booked Value", value: formatCurrency(totalRevenue), hint: "Contract value of active (non-cancelled) sales. This is booked value, not recognized revenue — revenue hits the P&L only when a sale completes (registry/ATS-BBA done). Until then collections sit as customer deposits (a liability)." },
           { label: "Collected", value: formatCurrency(totalCollected), hint: "Total payments received from customers across all active sales." },
           { label: "Outstanding", value: formatCurrency(outstanding), tone: outstanding > 0 ? "warning" : "muted", hint: "Contract value (incl. GST) minus TDS withheld by buyers and principal received — what customers still owe you." },
           { label: "Costs + Expenses", value: formatCurrency(totalCosts + totalExpenses), tone: "danger", hint: `${formatCurrency(totalCosts)} project costs + ${formatCurrency(totalExpenses)} operating expenses.` },

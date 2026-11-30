@@ -90,14 +90,14 @@ describe("useFetch", () => {
     });
   });
 
-  it("error handling: non-ok response falls back to HTTP status when no body", async () => {
+  it("error handling: non-ok response falls back to a generic message when no body", async () => {
     (globalThis.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
       mockResponse(null, { ok: false, status: 500 }),
     );
     const { result } = renderHook(() => useFetch("/api/test"));
 
     await waitFor(() => {
-      expect(result.current.error).toBe("HTTP 500");
+      expect(result.current.error).toBe("Something went wrong. Please try again.");
     });
   });
 

@@ -30,7 +30,7 @@ import { ResetPasswordDialog } from "@/components/settings/reset-password-dialog
 import { EnumSelect } from "@/components/mobile/v2/form-primitives";
 import { MobileCreateAccountDialog } from "../MobileCreateAccountDialog";
 
-const HIERARCHY_LABELS_MOBILE = ["Management", "Manager", "Engineer", "Supervisor", "Skilled", "Labor"];
+const HIERARCHY_LABELS_MOBILE = ["Management", "Manager", "Engineer", "Supervisor", "Skilled", "Labor", "Helper", "Trainee", "Contract", "Daily Wage"];
 
 export type AccessSectionUser = {
   id: string;
@@ -1072,10 +1072,10 @@ function CreateCustomRoleDialog({
 
         <div className="space-y-1">
           <EnumSelect
-            label="Hierarchy Level (H1–H6)"
+            label="Hierarchy Level (H1–H10)"
             value={String(hierarchyLevel)}
             onChange={(v) => setHierarchyLevel(Number(v))}
-            options={[1, 2, 3, 4, 5, 6].map((h) => ({
+            options={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((h) => ({
               value: String(h),
               label: `H${h} — ${HIERARCHY_LABELS_MOBILE[h - 1] ?? `Level ${h}`}`,
             }))}

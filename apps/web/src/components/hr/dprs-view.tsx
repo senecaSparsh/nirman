@@ -803,7 +803,9 @@ function DprFormDialog({
             body: JSON.stringify(payload),
           });
       if (res.ok) {
-        toast.success(editTarget ? "DPR updated" : "DPR submitted");
+        const saved = await res.clone().json().catch(() => ({}));
+        if (saved.autoApproveError) toast.warning(`DPR saved, but final approval didn't go through: ${saved.autoApproveError}`);
+        else toast.success(editTarget ? "DPR updated" : "DPR submitted");
         onSaved();
       } else {
         const data = await res.json().catch(() => ({}));

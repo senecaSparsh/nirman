@@ -72,6 +72,7 @@ async function GeneralLedgerContent() {
         totalCredit={toNum(tb.totalCredit)}
         isBalanced={tb.isBalanced}
         canManage={__effPerms.includes(PERM.FINANCE_MANAGE)}
+        glLockedUntil={company.glLockedUntil ? company.glLockedUntil.toISOString() : null}
         projects={projects.map((p) => ({ id: p.id, name: p.name }))}
       />
       {__effPerms.includes(PERM.FINANCE_VIEW) && (

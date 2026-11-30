@@ -5,6 +5,7 @@ import { logAction, ServiceError, postJournalEntry, ACCT } from "@nirman/service
 import { Prisma } from "@nirman/db";
 import { PERM } from "@/lib/roles";
 import { apiHandler, getCompany, json, requirePermission, requireEffectivePermission, supplierSchema, toNum } from "@/lib/server";
+import { samePartyPhone } from "@/lib/import-sheet";
 import { withSerializableTransaction } from "@nirman/services";
 import type { z } from "zod";
 
@@ -132,21 +133,36 @@ export const PUT = apiHandler(async (req: NextRequest) => {
     return json({ error: "Expected { items: [...] } array" }, { status: 400 });
   }
 
-  const results = { created: 0, skipped: 0, errors: [] as { row: number; error: string }[] };
+  // dryRun reports what would be created without writing (the onboarding preview).
+  const dryRun = body.dryRun === true;
+  const results = {
+    created: 0,
+    wouldCreate: 0,
+    skipped: 0,
+    skippedRows: [] as { row: number; name: string }[],
+    errors: [] as { row: number; error: string }[],
+  };
 
   for (let i = 0; i < items.length; i++) {
-    const item = items[i];
-    const parsed = supplierSchema.safeParse(item);
+    const row = i + 1;
+    const parsed = supplierSchema.safeParse(items[i]);
     if (!parsed.success) {
-      results.errors.push({ row: i + 1, error: parsed.error.issues[0]?.message ?? "Invalid input" });
+      results.errors.push({ row, error: parsed.error.issues[0]?.message ?? "Invalid input" });
       continue;
     }
-    // Check for existing supplier by name (case-insensitive) within the company
-    const existing = await prisma.supplier.findFirst({
+    // Same name is a duplicate only when the phone agrees (or one side has none) —
+    // two different "Ramesh" suppliers must both land.
+    const sameName = await prisma.supplier.findMany({
       where: { companyId: company.id, name: { equals: parsed.data.name, mode: "insensitive" }, deletedAt: null },
+      select: { phone: true },
     });
-    if (existing) {
+    if (sameName.some((s) => samePartyPhone(s.phone, parsed.data.phone))) {
       results.skipped++;
+      results.skippedRows.push({ row, name: parsed.data.name });
+      continue;
+    }
+    if (dryRun) {
+      results.wouldCreate++;
       continue;
     }
     try {
@@ -161,5 +177,5 @@ export const PUT = apiHandler(async (req: NextRequest) => {
 
   revalidatePath("/suppliers");
   revalidatePath("/m/suppliers");
-  return json(results);
+  return json(results, { headers: dryRun ? { "X-Dry-Run": "1" } : undefined });
 });

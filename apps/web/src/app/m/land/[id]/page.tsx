@@ -3,6 +3,8 @@ import { scheduledTotal, refreshLandTotalCost } from "@nirman/services";
 import { toNum, scopeWhere } from "@/lib/server";
 import { PERM } from "@/lib/roles";
 import { MobileLandDetailClient } from "./MobileLandDetailClient";
+import { resolveNextAction } from "@/lib/flow-map";
+import { NextActionCardView } from "@/components/mobile/v2/guidance";
 import { RecordRecentItem } from "@/components/mobile/v2/record-recent-item";
 import { PageContextProvider } from "@/components/mobile/v2/page-context";
 import { MobileDetailPage } from "@/components/mobile/v2/detail-page";
@@ -16,7 +18,7 @@ import { MobileDetailPage } from "@/components/mobile/v2/detail-page";
 export default function MobileLandDetailPage({ params }: { params: Promise<{ id: string }> }) {
   return (
     <MobileDetailPage params={params} perm={PERM.ASSETS_VIEW} what="land records" permission="assets.view" managePerm={PERM.ASSETS_MANAGE} scopeAware>
-      {async ({ id, company, canManage, perms }) => {
+      {async ({ id, company, role, canManage, perms }) => {
         const canPartition = perms.includes(PERM.LAND_PARTITION);
         const canSell = perms.includes(PERM.SALE_CREATE);
         const canManageLegal = perms.includes(PERM.LEGAL_MANAGE);
@@ -302,6 +304,19 @@ export default function MobileLandDetailPage({ params }: { params: Promise<{ id:
             recordId: purchase.id}}>
           <>
             <RecordRecentItem type="land" id={data.id} label={data.sellerName ?? "Land"} href={`/m/land/${data.id}`} />
+            {(() => {
+              const nextAction = resolveNextAction("landPurchase", purchase.purchaseStage, role, perms);
+              return nextAction ? (
+                <NextActionCardView
+                  label={nextAction.label}
+                  actionVerb={nextAction.verb}
+                  reason={nextAction.reason}
+                  tone={nextAction.tone ?? "signal"}
+                  hash={nextAction.action.type === "anchor" ? nextAction.action.hash : undefined}
+                  href={nextAction.action.type === "navigate" ? nextAction.action.href.replace("{id}", purchase.id) : undefined}
+                />
+              ) : null;
+            })()}
             <MobileLandDetailClient
               data={data}
               canManage={canManage}

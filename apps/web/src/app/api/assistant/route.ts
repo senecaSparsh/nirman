@@ -694,7 +694,7 @@ async function approvePoResponse(companyId: string, entities: ParsedEntities): P
     const text = `Kaunsa PO approve karna hai?\n\n`;
     const cards: ActionCard[] = draftPOs.slice(0, 5).map((po) => ({
       type: "confirm" as const,
-      label: `✅ ${po.poNumber} — ${po.supplier.name} (${formatCurrency(toNum(po.total))})`,
+      label: `✅ Approve & order ${po.poNumber} — ${po.supplier.name} (${formatCurrency(toNum(po.total))})`,
       endpoint: `/api/purchase-orders/${po.id}`,
       method: "PATCH",
       body: { action: "approve" },
@@ -728,7 +728,7 @@ async function approvePoResponse(companyId: string, entities: ParsedEntities): P
     cards: [
       {
         type: "confirm",
-        label: `✅ Approve ${po.poNumber}`,
+        label: `✅ Approve & order ${po.poNumber}`,
         endpoint: `/api/purchase-orders/${po.id}`,
         method: "PATCH",
         body: { action: "approve" },
@@ -1840,7 +1840,7 @@ async function approveAllResponse(companyId: string): Promise<AssistantResponse>
   for (const po of draftPOs.slice(0, 10)) {
     cards.push({
       type: "confirm",
-      label: `✅ ${po.poNumber} — ${po.supplier.name}`,
+      label: `✅ Approve & order ${po.poNumber} — ${po.supplier.name}`,
       endpoint: `/api/purchase-orders/${po.id}`,
       method: "PATCH",
       body: { action: "approve" },
@@ -1945,7 +1945,7 @@ async function dashboardResponse(companyId: string, caps: AssistantCaps): Promis
   if (caps.can(PERM.ASSETS_VIEW)) {
     const [availableUnits, reservedUnits, depositSales] = await Promise.all([
       prisma.builtUnit.count({
-        where: { AND: [{ project: { companyId, deletedAt: null } }, await scopeWhere("BuiltUnit")], status: "AVAILABLE", deletedAt: null }}),
+        where: { AND: [{ project: { companyId, deletedAt: null } }, await scopeWhere("BuiltUnit")], status: "AVAILABLE", saleId: null, deletedAt: null }}),
       prisma.builtUnit.count({
         where: { AND: [{ project: { companyId, deletedAt: null } }, await scopeWhere("BuiltUnit")], status: "RESERVED", deletedAt: null }}),
       prisma.assetSale.count({
@@ -2545,7 +2545,7 @@ async function profitMarginResponse(companyId: string): Promise<AssistantRespons
 async function availableInventoryResponse(companyId: string): Promise<AssistantResponse> {
   const [availableUnits, availableLand, reservedUnits] = await Promise.all([
     prisma.builtUnit.findMany({
-      where: { AND: [{ project: { companyId, deletedAt: null } }, await scopeWhere("BuiltUnit")], status: "AVAILABLE", deletedAt: null },
+      where: { AND: [{ project: { companyId, deletedAt: null } }, await scopeWhere("BuiltUnit")], status: "AVAILABLE", saleId: null, deletedAt: null },
       select: { unitType: true, area: true, askingPrice: true }}),
     prisma.landParcel.findMany({
       where: { AND: [{ landPurchase: { companyId } }, await scopeWhere("LandParcel")], status: "AVAILABLE", deletedAt: null, isInfrastructure: false },

@@ -14,6 +14,7 @@ import {
   delegableApprovalPermissions,
   poApprovalRoleFor,
   permissionsWithScopedRole,
+  withoutDisabledModules,
   customPoApprovalRole,
   canManageOwnerLevelRole,
   ALL_ROLES,
@@ -786,6 +787,7 @@ export async function scopeWhere(
     // receiving location's project (site stores).
     GoodsReceipt:         { project: ["purchaseOrder.projectId", "location.projectId"] },
     EscrowWithdrawal:     { project: ["projectId"] },
+    BocwCessPayment:      { project: "projectId" },
 
     // Projects / Construction
     // Task is intentionally not scopeable — see KNOWN_UNSCOPABLE below.
@@ -893,12 +895,17 @@ export async function scopeWhere(
     // ── Telephony / comms — company-wide infrastructure ──
     "CompanyPhone", "CallLog", "CallTag", "SmsLog", "TelephonyProviderConfig",
     "ConsentPolicy", "BankSms",
+    // SMS-bridge device keys + outbound queue — device rows are already
+    // companyId-filtered via the authenticated ingest token at the route.
+    "SmsIngestToken", "SmsOutbox",
     // ── Notifications / system — user-targeted or admin-only ──
     "NotificationTemplate", "NotificationLog", "NotificationPreference",
     "InAppNotification", "PushSubscription",
     // ── Platform internals — never scoped ──
     "AuditLog", "IntegrationConfig", "Workflow", "Upload", "EntityAttachment",
     "Feedback", "ErrorLog", "BackupRecord",
+    // ── Company-wide finance controls — owner-only period-lock overrides ──
+    "ClosedPeriodOverride",
   ]);
 
   const fields = SCOPE_FIELDS[model];
@@ -1816,7 +1823,7 @@ export async function getScopedRolePermissions(): Promise<string[]> {
   for (const a of assignments) {
     for (const p of effectivePermissions(normalizeRole(a.scopedRole), [])) perms.add(p);
   }
-  return [...perms];
+  return withoutDisabledModules([...perms], company.disabledModules);
 }
 
 async function membershipDeactivated(userId: string, companyId: string | undefined): Promise<boolean> {
@@ -1842,7 +1849,7 @@ export async function getPermissionsForProject(projectId: string | null): Promis
   const assignment = await prisma.projectAssignment
     .findFirst({ where: { userId: user.id, projectId }, select: { scopedRole: true } })
     .catch(() => null);
-  return permissionsWithScopedRole(globalPerms, assignment?.scopedRole);
+  return withoutDisabledModules(permissionsWithScopedRole(globalPerms, assignment?.scopedRole), company.disabledModules);
 }
 
 export async function getActingRoleForProject(projectId: string | null): Promise<Role | null> {
@@ -1943,8 +1950,8 @@ export async function getUserPermissions(): Promise<string[]> {
   // ── Delegation: while an active delegation targets this user, they gain the
   // delegator's APPROVAL permissions only — never administration or payroll. ──
   const delegations = await getActingDelegations();
-  if (delegations.length === 0) return ownPerms;
-  return [...new Set([...ownPerms, ...delegableApprovalPermissions()])];
+  if (delegations.length === 0) return withoutDisabledModules(ownPerms, company.disabledModules);
+  return withoutDisabledModules([...new Set([...ownPerms, ...delegableApprovalPermissions()])], company.disabledModules);
   });
 }
 
@@ -2251,7 +2258,6 @@ const AUTO_AUDIT_SKIP_PREFIXES = [
   "/api/uploads",
   "/api/telephony",
   "/api/cron",
-  "/api/backup",
   "/api/export",
   "/api/reports",
   "/api/tally",
@@ -2259,7 +2265,6 @@ const AUTO_AUDIT_SKIP_PREFIXES = [
   "/api/feedback",
   "/api/dashboard-counts",
   "/api/persona-home",
-  "/api/integrations",
   // Pure helper endpoints — they don't create/modify resources but their POST
   // would otherwise derive fake audit rows ("/api/materials/auto-code" POST →
   // MATERIAL_CREATE, "/api/gl/preview" POST → GL_CREATE, "/api/tally/auto-sync"
@@ -2394,6 +2399,7 @@ export function apiHandler<TReq extends Request = Request, TCtx = unknown>(
     // Track active requests for backpressure
     const untrack = trackRequest();
     return runWithRequestContext(async () => {
+    let idemRecord: { id?: string; key: string; userId: string; path: string } | null = null;
     try {
         if (!opts.skipSession) {
           const session = await getSession();
@@ -2446,7 +2452,6 @@ export function apiHandler<TReq extends Request = Request, TCtx = unknown>(
         // The offline queue sends each op's client id as the key. A retried
         // sync (response lost, double-POST) must NOT re-apply — replay the
         // stored response instead. Durable (DB) so it survives a restart.
-        let idemRecord: { id?: string; key: string; userId: string; path: string } | null = null;
         const idemKey = req.method === "POST" ? req.headers.get("x-idempotency-key")?.trim() : null;
         // Hash the request body so a reused key with a DIFFERENT payload is
         // rejected (422) instead of silently replaying the stored response —
@@ -2493,16 +2498,14 @@ export function apiHandler<TReq extends Request = Request, TCtx = unknown>(
               }
               // status 0 = another same-key request is still in flight. If the
               // placeholder is older than 60s the writer died mid-flight —
-              // reclaim the key so a real retry can proceed.
+              // report the outcome as unknown instead of re-running the request.
               if (prior.status === 0) {
                 const stale = prior.createdAt.getTime() < Date.now() - 60_000;
                 if (stale) {
-                  await prisma.idempotencyKey.delete({ where: { id: prior.id } }).catch(() => {});
-                  const reclaimed = await prisma.idempotencyKey.create({
-                    data: { key: idemKey, userId: idemUserId, method: req.method, path: pathname, status: 0, requestHash },
-                    select: { id: true },
-                  }).catch(() => null);
-                  if (reclaimed) idemRecord = { id: reclaimed.id, key: idemKey, userId: idemUserId, path: pathname };
+                  return json(
+                    { error: "An earlier attempt at this request never finished, so its outcome is unknown and it was not re-run. Check the records before retrying.", outcomeUnknown: true },
+                    { status: 409 },
+                  );
                 } else {
                   return json(
                     { error: "Request with this idempotency key is already in flight — retry in a moment." },
@@ -2590,6 +2593,7 @@ export function apiHandler<TReq extends Request = Request, TCtx = unknown>(
             } else if (
               res.status < 400 &&
               !opts.skipSession &&
+              res.headers.get("X-Dry-Run") !== "1" &&
               !AUTO_AUDIT_SKIP_PREFIXES.some((p) => pathname.startsWith(p))
             ) {
               // Skip the generic row when the handler already wrote a
@@ -2631,6 +2635,7 @@ export function apiHandler<TReq extends Request = Request, TCtx = unknown>(
         }
         return res;
     } catch (err: unknown) {
+      if (idemRecord?.id) await prisma.idempotencyKey.delete({ where: { id: idemRecord.id } }).catch(() => {});
       if (err instanceof ServiceError) {
         return json({ error: err.message }, { status: err.status ?? 400 });
       }

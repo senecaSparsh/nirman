@@ -4,7 +4,14 @@
 > together every source of "what to build and why" so no session loses direction.
 > It does NOT replace the detailed docs — it indexes them and tells you where to drill.
 >
-> **Last updated**: 2026-10-08 · **Maintainer**: update the status column each session.
+> **Last updated**: 2026-10-30 · **Maintainer**: update the status column each session.
+>
+> **Live to-do list: `docs/LAUNCH-BOARD.md`.** Start there. This file is the design record.
+>
+> **"Does X work?" → `pnpm coverage`** (2s, deterministic). `docs/COVERAGE.md` is the
+> generated requirement→proof truth table for every registered workflow; `scripts/coverage-registry.mjs`
+> is its source. 🟠 rows = exist but unproven. Before claiming anything is missing,
+> check it — and run the falsification round in `docs/GAP-AUDIT-PROTOCOL.md`.
 
 ---
 
@@ -94,16 +101,16 @@ If you catch yourself planning to "build the rent module" or "add the sale lifec
 
 ### Tier 3 — Genuine new builds (not in schema)
 
-| #   | Item                                                                                                         | Status                                                                                                                                                                                                     | Evidence         | Backing ticket |
-| --- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- | -------------- |
-| D23 | BOQ (Bill of Quantities) per project — optional, engineer estimates pre-construction                         | ✅ Done (BoqItem model + service + desktop + mobile)                                                                                                                                                       | Transcript §7    | —              |
-| D24 | HSN/SAC auto-fetch from government GST portal                                                                | ✅ Done (pluggable provider: CBIC free snapshot + FastGST API; integration config + API route + 9 unit tests)                                                                                              | Transcript §1.1  | —              |
-| D25 | Standard cost "pull from previous purchase" on material form                                                 | ✅ Done (desktop + mobile)                                                                                                                                                                                 | Transcript §1.1  | T03            |
-| D26 | Generic document-attachment infrastructure (polymorphic, any entity)                                         | ✅ Done (EntityAttachment model + API + AttachmentList component, wired into sale/land/project detail pages on desktop + mobile)                                                                           | Transcript §4.1  | —              |
-| D27 | BOCW cess — 1–2% of construction cost payable to the state welfare board (BOCW Cess Act 1996)                | ⬜ Not started — needs a project-level cess accrual + payment tracking; surfaced during statutory sweep 2026-10                                                                                            | Statutory review | —              |
-| D28 | RERA withdrawal certificates — engineer/architect/CA certs attached to each escrow withdrawal (S.4(2)(l)(D)) | ✅ Core done — 1060 RERA Escrow account + EscrowWithdrawal (3 signatories + cert link, posts Dr 1000/Cr 1060, balance guard, void reverses). Remaining slice: quarterly Form-3 statement pack              | Statutory review | —              |
-| D29 | Expense TDS section picker (194C/194J/194I/194H auto-rates)                                                  | ✅ Done — Expense.tdsSection + auto-rate on ex-GST base in the expense form                                                                                                                                | Statutory review | —              |
-| D30 | Late-payment interest on overdue allottee dues (RERA: SBI MCLR + 2%)                                         | ✅ Done — computeLateInterest at 10.65% p.a., accrual on demands + reminders + portal + statements, collection split (principal vs 4450 income, GST share), void/bounce/cancel all reverse the leg cleanly | Statutory review | —              |
+| #   | Item                                                                                                         | Status                                                                                                                                                                                                                                                                          | Evidence         | Backing ticket |
+| --- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- | -------------- |
+| D23 | BOQ (Bill of Quantities) per project — optional, engineer estimates pre-construction                         | ✅ Done (BoqItem model + service + desktop + mobile)                                                                                                                                                                                                                            | Transcript §7    | —              |
+| D24 | HSN/SAC auto-fetch from government GST portal                                                                | ✅ Done (pluggable provider: CBIC free snapshot + FastGST API; integration config + API route + 9 unit tests)                                                                                                                                                                   | Transcript §1.1  | —              |
+| D25 | Standard cost "pull from previous purchase" on material form                                                 | ✅ Done (desktop + mobile)                                                                                                                                                                                                                                                      | Transcript §1.1  | T03            |
+| D26 | Generic document-attachment infrastructure (polymorphic, any entity)                                         | ✅ Done (EntityAttachment model + API + AttachmentList component, wired into sale/land/project detail pages on desktop + mobile)                                                                                                                                                | Transcript §4.1  | —              |
+| D27 | BOCW cess — 1–2% of construction cost payable to the state welfare board (BOCW Cess Act 1996)                | ✅ Done — `Project.bocwCessRate`/`bocwCessRegNo`, `BocwCessPayment` model, record/void via GL (Dr 6500 / Cr Cash), project-hub cess card + payment dialog (round 141)                                                                                                           | Statutory review | —              |
+| D28 | RERA withdrawal certificates — engineer/architect/CA certs attached to each escrow withdrawal (S.4(2)(l)(D)) | ✅ Core — 1060 RERA escrow + required signed HTTPS certificate link + CA-certified cumulative cap checked against posted withdrawals and ledger balance; Dr 1000/Cr 1060, void reverses. Remaining: quarterly Form-3 statement pack; CA must validate each cap before live use. | Statutory review | —              |
+| D29 | Expense TDS section picker (194C/194J/194I/194H auto-rates)                                                  | ✅ Done — Expense.tdsSection + auto-rate on ex-GST base in the expense form                                                                                                                                                                                                     | Statutory review | —              |
+| D30 | Late-payment interest on overdue allottee dues (RERA: SBI MCLR + 2%)                                         | ✅ Done — computeLateInterest at 10.65% p.a., accrual on demands + reminders + portal + statements, collection split (principal vs 4450 income, GST share), void/bounce/cancel all reverse the leg cleanly                                                                      | Statutory review | —              |
 
 ### Tier 4 — Mobile UX polish (mega plan, in progress)
 
@@ -138,6 +145,8 @@ If you catch yourself planning to "build the rent module" or "add the sale lifec
 ---
 
 ## What to work on next (recommended order)
+
+> **Superseded 2026-10-30 by `docs/LAUNCH-BOARD.md`.** Kept for history. Do not work from this list.
 
 > **Status as of Oct 8 recheck**: D1–D26 and M1–M23 are implemented, but the live UI audit reopened cross-cutting role-fit, trust, and navigation work. Feature completion is not adoption closure.
 > The schema is ~100% complete. All external integrations are scaffolded with
@@ -234,6 +243,12 @@ the service layer regardless of whether there's a SUBMITTED step.
   default, not a legal applicability determination. RERA Section 13 covers plots
   as well as apartments/buildings; the registered conveyance and an agreement to
   sell are different documents under Transfer of Property Act Section 54.
+- For RERA Section 13 collection gating, a date alone does not lift the 10% cap.
+  The sale must carry the ATS/BBA registration reference, date, and uploaded
+  agreement. Deposit and scheduled-installment collections share one cumulative
+  principal limit; pending cheques count until voided or bounced. The app checks
+  that evidence is present, but does not verify the document's registration
+  contents.
 - Final payment omission means “record the remaining balance”; an explicit zero
   means “no new payment”. Completion and payment settlement are separate states:
   unpaid amounts remain receivables and the returned payment status must match
@@ -249,31 +264,32 @@ the service layer regardless of whether there's a SUBMITTED step.
 
 ## Source documents (for drill-down)
 
-| Doc                                     | Path                                                  | When to read                                                                                                                                                                                                                 |
-| --------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Agent conventions                       | `AGENTS.md`                                           | Every session, first                                                                                                                                                                                                         |
-| Doc index                               | `docs/README.md`                                      | To find the right doc by the question you're asking                                                                                                                                                                          |
-| Production-readiness review             | `docs/PRODUCTION-READINESS.md`                        | To answer "is this enterprise-grade" — every launch question + the gap ledger                                                                                                                                                |
-| System-design deep dive                 | `docs/SYSTEM-DESIGN-DEEP-DIVE.md`                     | The hard questions — concurrency, idempotency, consistency, races — answered with code evidence                                                                                                                              |
-| Runbook                                 | `docs/RUNBOOK.md`                                     | When something's broken in prod                                                                                                                                                                                              |
-| SLOs / error budget                     | `docs/SLO.md`                                         | Before promising reliability numbers                                                                                                                                                                                         |
-| Disaster recovery                       | `docs/DISASTER-RECOVERY.md`                           | Before touching backups/migrations, and for the quarterly restore drill                                                                                                                                                      |
-| Capacity / scaling                      | `docs/CAPACITY.md`                                    | When load or latency questions come up                                                                                                                                                                                       |
-| Third-party dependencies                | `docs/DEPENDENCIES.md`                                | When an integration fails or a new one is added                                                                                                                                                                              |
-| Architecture decision records           | `docs/adr/`                                           | Before revisiting an irreversible design choice                                                                                                                                                                              |
-| Security policy                         | `SECURITY.md`                                         | For vuln reporting + the controls inventory                                                                                                                                                                                  |
-| Contributing / PR bar                   | `CONTRIBUTING.md`                                     | The workflow + review checklist                                                                                                                                                                                              |
-| New-dev onboarding                      | `docs/ONBOARDING.md`                                  | Day-1 path                                                                                                                                                                                                                   |
-| Owner transcript distillation           | `docs/source-material/USER_SESSION_BUSINESS_LOGIC.md` | Before scoping any module work                                                                                                                                                                                               |
-| Product thesis                          | `docs/PRODUCT-THESIS.md`                              | Before choosing product direction; field adoption, voice/photo entry, informal-process tolerance                                                                                                                             |
-| Competitor gap analysis                 | `docs/competitor-map/14-gap-analysis-vs-nirman.md`    | When checking parity                                                                                                                                                                                                         |
-| Competitor deep map                     | `PLATFORM_RESEARCH.md`                                | When designing a specific module's flows                                                                                                                                                                                     |
-| Mobile UX research                      | `docs/MOBILE_FLOW_MAP_BRAINSTORM_V2.md`               | Before mobile UI work                                                                                                                                                                                                        |
-| Mobile mega plan                        | `~/.devin/plans/plan-3b8e1996af9d6943.md`             | For Phase 2/3/4 task detail                                                                                                                                                                                                  |
-| Testing findings                        | `TESTING_FINDINGS.md`                                 | Before verifying a module                                                                                                                                                                                                    |
-| Wayfinder tickets                       | `.wayfinder/tickets/*.md`                             | For module verification checklists                                                                                                                                                                                           |
-| Schema                                  | `packages/db/prisma/schema.prisma`                    | **Before assuming anything is a "gap"**                                                                                                                                                                                      |
-| Team workflows & India business context | `docs/SRG_REALCON_TEAM_WORKFLOWS.md`                  | Before refining any role-specific page/button — maps all 7 seeded users to real-world daily workflows, cross-role handoff chains, and India-specific regulatory context (RERA, GST, TDS, land records, construction billing) |
+| Doc                                     | Path                                                  | When to read                                                                                                                                                                                                                                                 |
+| --------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Agent conventions                       | `AGENTS.md`                                           | Every session, first                                                                                                                                                                                                                                         |
+| Doc index                               | `docs/README.md`                                      | To find the right doc by the question you're asking                                                                                                                                                                                                          |
+| Production-readiness review             | `docs/PRODUCTION-READINESS.md`                        | To answer "is this enterprise-grade" — every launch question + the gap ledger                                                                                                                                                                                |
+| System-design deep dive                 | `docs/SYSTEM-DESIGN-DEEP-DIVE.md`                     | The hard questions — concurrency, idempotency, consistency, races — answered with code evidence                                                                                                                                                              |
+| Runbook                                 | `docs/RUNBOOK.md`                                     | When something's broken in prod                                                                                                                                                                                                                              |
+| SLOs / error budget                     | `docs/SLO.md`                                         | Before promising reliability numbers                                                                                                                                                                                                                         |
+| Disaster recovery                       | `docs/DISASTER-RECOVERY.md`                           | Before touching backups/migrations, and for the quarterly restore drill                                                                                                                                                                                      |
+| Capacity / scaling                      | `docs/CAPACITY.md`                                    | When load or latency questions come up                                                                                                                                                                                                                       |
+| Third-party dependencies                | `docs/DEPENDENCIES.md`                                | When an integration fails or a new one is added                                                                                                                                                                                                              |
+| Architecture decision records           | `docs/adr/`                                           | Before revisiting an irreversible design choice                                                                                                                                                                                                              |
+| Security policy                         | `SECURITY.md`                                         | For vuln reporting + the controls inventory                                                                                                                                                                                                                  |
+| Contributing / PR bar                   | `CONTRIBUTING.md`                                     | The workflow + review checklist                                                                                                                                                                                                                              |
+| New-dev onboarding                      | `docs/ONBOARDING.md`                                  | Day-1 path                                                                                                                                                                                                                                                   |
+| Owner transcript distillation           | `docs/source-material/USER_SESSION_BUSINESS_LOGIC.md` | Before scoping any module work                                                                                                                                                                                                                               |
+| Product thesis                          | `docs/PRODUCT-THESIS.md`                              | Before choosing product direction; field adoption, voice/photo entry, informal-process tolerance                                                                                                                                                             |
+| Competitor gap analysis                 | `docs/competitor-map/14-gap-analysis-vs-nirman.md`    | When checking parity                                                                                                                                                                                                                                         |
+| Competitor deep map                     | `PLATFORM_RESEARCH.md`                                | When designing a specific module's flows                                                                                                                                                                                                                     |
+| Mobile UX research                      | `docs/MOBILE_FLOW_MAP_BRAINSTORM_V2.md`               | Before mobile UI work                                                                                                                                                                                                                                        |
+| Mobile mega plan                        | `~/.devin/plans/plan-3b8e1996af9d6943.md`             | For Phase 2/3/4 task detail                                                                                                                                                                                                                                  |
+| Testing findings                        | `TESTING_FINDINGS.md`                                 | Before verifying a module                                                                                                                                                                                                                                    |
+| Wayfinder tickets                       | `.wayfinder/tickets/*.md`                             | For module verification checklists                                                                                                                                                                                                                           |
+| Schema                                  | `packages/db/prisma/schema.prisma`                    | **Before assuming anything is a "gap"**                                                                                                                                                                                                                      |
+| Team workflows & India business context | `docs/SRG_REALCON_TEAM_WORKFLOWS.md`                  | Before refining any role-specific page/button — maps all 7 seeded users to real-world daily workflows, cross-role handoff chains, and India-specific regulatory context (RERA, GST, TDS, land records, construction billing)                                 |
+| India business model (external reality) | `docs/BUSINESS-INDIA.md`                              | Before scoping land/sales/procurement/statutory work — how an Indian developer actually operates (escrow-constrained cash, JDA, channel partners, BOCW cess, approval chain) **and** the reality→model map naming the genuine domain gaps vs the wiring gaps |
 
 ---
 
@@ -1995,7 +2011,7 @@ ledger once and fans out to compliance, collections, and reports:
 - P3 — Site truth: photo-first GRN (challan + weighbridge OCR), DPR↔BOQ
   variance flags, offline write queue
 - P4 — Statutory autopilot: GSTR-1/3B packs, PF ECR/ESI/PT challans, Tally
-  XML voucher export (CA coexistence), RERA quarterly pack, BOCW cess (D27)
+  XML voucher export (CA coexistence), RERA quarterly pack
 - P5 — Allottee portal + bank/CC statement pack (books banks lend against)
 
 - P6 — Trust packs (from the 2026-10 sweep): all shipped — bank/CC
@@ -2145,7 +2161,7 @@ service tests, both typechecks):
 
 **Still open (sized, honest):**
 
-- BOCW cess accrual (1% of construction cost — deferred legal nuance, D27)
+- ~~BOCW cess accrual (1% of construction cost — deferred legal nuance, D27)~~ — done round 141
 
 ### 2026-10-22 — Accessibility + readiness audit (contd.)
 
@@ -3549,14 +3565,23 @@ auto-rate (D24):
    on completion; computing dispatch value needs line-level cost data
    not on the row.
 
-### Open — D27 BOCW cess (only remaining ranked item)
+### Done — D27 BOCW cess (implemented round 141)
 
-Design scoped: `Project.bocwCessRate` (1–2% by state) +
-`bocwCessRegNo`; new `BocwCessPayment` model (date, amount, challanNo,
-journalEntryId, PAID/VOID); due = rate × `Project.totalProjectCost`;
-record-payment posts Dr cess-expense / Cr cash. Needs a migration +
-test-db mirror + project-hub section — deferred to a clean round to
-avoid a half-landed build.
+Landed per the scoped design: `Project.bocwCessRate` (zod-bounded 0–2%,
+matching the Act's legal band) + `bocwCessRegNo`; `BocwCessPayment`
+model (POSTED/VOID, same status convention as `EscrowWithdrawal` —
+the JE is located by sourceType/sourceId rather than a stored
+journalEntryId). `bocwCessStatus` computes due = rate ×
+`totalProjectCost` (null-safe when either is unset); `recordBocwCessPayment`
+caps at the outstanding assessment when computable, requires the rate,
+posts Dr 6500 BOCW Cess Expense / Cr Cash, with the statutory 15s
+double-submit guard; void reverses the JE and reopens the liability.
+API `POST|GET|DELETE /api/projects/[id]/bocw-cess` (FINANCE_MANAGE for
+writes); project-hub cess card replaces the old spend-proportion
+estimate and keeps it as the fallback when no rate is set; rate/reg
+fields added to the project form + schema. Registered in SCOPE_FIELDS.
+Migration `20261108120000_bocw_cess` applied to dev, test and scratch
+DBs; 13 service tests in `bocw-cess.test.ts`.
 
 ### Remaining "system carries the rule" candidates
 
@@ -3580,8 +3605,8 @@ simulation fires exactly one "TDS ₹9,258 … deposit TDS by the 7th
 
 Already-covered (verified, not rebuilt): supplier-invoice dedupe,
 MSME 45-day cliff warning, fuel logs, doc/RERA/rate-contract expiry,
-recurring expenses, StatutoryPayment settlement. Still open: D27 BOCW
-cess (scoped in round 138), RCM flagging, ITC 17(5) blocked-credit
+recurring expenses, StatutoryPayment settlement. Still open: ~~D27 BOCW
+cess~~ (done round 141), RCM flagging, ITC 17(5) blocked-credit
 flag, GSTR-2B import+match.
 
 ## Round 140 — Automatic bank-SMS intake (device keys + intake API)

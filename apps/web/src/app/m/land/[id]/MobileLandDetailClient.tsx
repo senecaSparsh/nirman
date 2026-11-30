@@ -586,7 +586,7 @@ export function MobileLandDetailClient({
       </div>
 
       {/* ── Staged purchase banner — payment progress + document status ── */}
-      {(isBooked || payments.length > 0) && (
+      {(isStaged || payments.length > 0) && (
         <div
           className="rounded-[0.5rem] border px-3 py-2.5 mb-3"
           style={{
@@ -598,7 +598,7 @@ export function MobileLandDetailClient({
             <p className="text-m-caption font-bold uppercase tracking-wide" style={{ color: "var(--color-ink-500)" }}>
               Payment Progress
             </p>
-            {isBooked && canManage && balanceDue > 0 && (
+            {isStaged && canManage && balanceDue > 0 && (
               <button
                 onClick={() => setShowPayment(true)}
                 className="text-m-caption font-bold rounded-[0.25rem] px-2 py-0.5 text-m-body press"
@@ -691,7 +691,7 @@ export function MobileLandDetailClient({
             <p className="text-m-caption font-bold uppercase tracking-wide" style={{ color: "var(--color-steel)" }}>
               Payment Plan
             </p>
-            {canManage && isBooked && (
+            {canManage && isStaged && (
               <button
                 onClick={() => setShowSchedule(true)}
                 className="text-m-caption font-bold rounded-[0.25rem] px-2 py-0.5 text-m-body press"
@@ -741,8 +741,8 @@ export function MobileLandDetailClient({
         </div>
       )}
 
-      {/* ── Payment actions (BOOKED + no schedule + canManage) ── */}
-      {isBooked && canManage && !data.paymentSchedule && balanceDue > 0 && (
+      {/* ── Payment actions (staged + no schedule + canManage) ── */}
+      {isStaged && canManage && !data.paymentSchedule && balanceDue > 0 && (
         <div className="flex gap-2 mb-3">
           <button
             onClick={() => setShowSchedule(true)}
@@ -1134,9 +1134,9 @@ export function MobileLandDetailClient({
         </div>
       ) : null}
 
-      {/* ── Parcels view ── */}
+      {/* ── Parcels view ── `id="parcels"` is the NextActionCard target */}
       {view === "parcels" ? (
-        <div className="mb-4">
+        <div id="parcels" className="mb-4">
           {!hasBuiltUnits ? (
             <p className="text-m-label font-bold uppercase tracking-wide mb-2" style={{ color: "var(--color-ink-600)" }}>
               Parcels ({sortedParcels.length})
@@ -1201,7 +1201,7 @@ export function MobileLandDetailClient({
       ) : null}
 
       {/* ── Payments + Documents section (staged purchase) ── */}
-      {(isBooked || payments.length > 0) && (
+      {(isStaged || payments.length > 0) && (
         <div className="mb-4">
           {/* Payments list */}
           <p className="text-m-caption font-bold uppercase tracking-wide mb-1.5 px-0.5" style={{ color: "var(--color-steel)" }}>
@@ -1275,11 +1275,12 @@ export function MobileLandDetailClient({
             </div>
           )}
 
-          {/* Document uploads — ATS + BBA + Registry */}
+          {/* Document uploads — ATS + BBA + Registry — `id="documents"` is the NextActionCard target */}
           <p className="text-m-caption font-bold uppercase tracking-wide mb-1.5 px-0.5" style={{ color: "var(--color-steel)" }}>
             Purchase Documents
           </p>
           <div
+            id="documents"
             className="rounded-[0.5rem] border overflow-hidden mb-3"
             style={{ borderColor: "var(--color-line)", backgroundColor: "var(--color-paper)" }}
           >
@@ -1382,9 +1383,9 @@ export function MobileLandDetailClient({
             />
           </div>
 
-          {/* Complete + Payment actions */}
+          {/* Complete + Payment actions — `id="payment"` is the NextActionCard target */}
           {isStaged && canManage && (
-            <div className="flex gap-2 mb-2">
+            <div id="payment" className="flex gap-2 mb-2">
               <button
                 onClick={() => setShowPayment(true)}
                 className="flex-1 flex items-center justify-center gap-1.5 h-10 rounded-[0.5rem] border text-m-body press"

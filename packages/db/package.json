@@ -7,7 +7,7 @@
   "scripts": {
     "generate": "prisma generate",
     "push": "prisma db push",
-    "push:force": "prisma db push --accept-data-loss",
+    "push:force": "[ \"$ALLOW_DEV_DB_WRITES\" = 1 ] || { echo 'refusing: prisma db push --accept-data-loss can drop SRG REALCON data. Set ALLOW_DEV_DB_WRITES=1 only against a scratch database.' >&2; exit 2; }; prisma db push --accept-data-loss",
     "migrate": "prisma migrate dev",
     "migrate:deploy": "node scripts/migrate-deploy.mjs",
     "migrate:check": "node scripts/check-migration-risk.mjs",

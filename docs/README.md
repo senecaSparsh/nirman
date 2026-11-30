@@ -14,13 +14,14 @@
 
 ## 🏛️ Understand the system
 
-| I want to…                      | Read                                                          |
-| ------------------------------- | ------------------------------------------------------------- |
-| Understand the domain model     | `docs/ARCHITECTURE.md`                                        |
-| Know _why_ a choice was made    | `docs/adr/` (decision records)                                |
-| Know what's verified vs assumed | `TESTING_FINDINGS.md`, `docs/AUDIT_LEDGER.md`                 |
-| See the design system rules     | `AGENTS.md` §Design System                                    |
-| Know the team's real workflows  | `docs/SRG_REALCON_TEAM_WORKFLOWS.md`, `docs/source-material/` |
+| I want to…                      | Read                                                                            |
+| ------------------------------- | ------------------------------------------------------------------------------- |
+| Understand the domain model     | `docs/ARCHITECTURE.md`                                                          |
+| Know _why_ a choice was made    | `docs/adr/` (decision records)                                                  |
+| Know what's verified vs assumed | `TESTING_FINDINGS.md`, `docs/AUDIT_LEDGER.md`                                   |
+| See the design system rules     | `AGENTS.md` §Design System                                                      |
+| Know the team's real workflows  | `docs/SRG_REALCON_TEAM_WORKFLOWS.md`, `docs/source-material/`                   |
+| Understand the business itself  | `docs/BUSINESS-INDIA.md` (how an Indian developer operates + reality→model map) |
 
 ## 🛡️ Operate it in production
 

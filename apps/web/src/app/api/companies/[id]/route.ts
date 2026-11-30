@@ -1,8 +1,9 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@nirman/db";
 import { apiHandler, getCompany, getCompanyDescendantIds, getManageableCompanyIds, getOwnRole, json, requirePermission } from "@/lib/server";
-import { PERM, canDoOwnerOnly } from "@/lib/roles";
+import { PERM, OPTIONAL_MODULE_KEYS, canDoOwnerOnly } from "@/lib/roles";
 import { z } from "zod";
+import { gstinSchema, panSchema } from "@/lib/schemas";
 
 /** GET /api/companies/[id] — fetch a single company by ID */
 export const GET = apiHandler(async (_req: NextRequest, ctx: { params: Promise<{ id: string }> }) => {
@@ -50,6 +51,8 @@ const companyUpdateSchema = z.object({
   // Public property-discovery page (/properties/<id>) — owner chooses to be
   // listed; off keeps the entity's inventory private.
   publicListingsEnabled: z.boolean().optional(),
+  // Optional modules switched off (Settings → Modules). Owner-only.
+  disabledModules: z.array(z.enum(OPTIONAL_MODULE_KEYS)).max(OPTIONAL_MODULE_KEYS.length).optional(),
   address: z.string().optional().nullable(),
   // Verified HQ geo-fence — set from the address picker; used as the fallback
   // check-in fence for employees without an assigned reporting location.
@@ -148,8 +151,21 @@ export const PATCH = apiHandler(async (req: NextRequest, ctx: { params: Promise<
     }
   }
 
-  if (["poApprovalThresholdManager", "poApprovalThresholdAdmin", "gstin", "pan", "upiId", "glLockedUntil", "publicListingsEnabled"].some((f) => data[f as keyof typeof data] !== undefined) && !canDoOwnerOnly(await getOwnRole())) {
-    return json({ error: "Only the owner can change approval thresholds and tax identity." }, { status: 403 });
+  if (["poApprovalThresholdManager", "poApprovalThresholdAdmin", "gstin", "pan", "upiId", "glLockedUntil", "publicListingsEnabled", "disabledModules"].some((f) => data[f as keyof typeof data] !== undefined) && !canDoOwnerOnly(await getOwnRole())) {
+    return json({ error: "Only the owner can change approval thresholds, modules and tax identity." }, { status: 403 });
+  }
+  if (typeof data.gstin === "string") data.gstin = data.gstin.trim().toUpperCase() || null;
+  if (typeof data.pan === "string") data.pan = data.pan.trim().toUpperCase() || null;
+  if (data.gstin !== undefined || data.pan !== undefined) {
+    const current = await prisma.company.findUnique({ where: { id }, select: { gstin: true, pan: true } });
+    if (data.gstin !== undefined && data.gstin !== current?.gstin) {
+      const check = gstinSchema.safeParse(data.gstin);
+      if (!check.success) return json({ error: check.error.issues[0]?.message ?? "Invalid GSTIN" }, { status: 400 });
+    }
+    if (data.pan !== undefined && data.pan !== current?.pan) {
+      const check = panSchema.safeParse(data.pan);
+      if (!check.success) return json({ error: check.error.issues[0]?.message ?? "Invalid PAN" }, { status: 400 });
+    }
   }
   if (data.code) data.code = data.code.toUpperCase();
   // Setting or changing the code after documents exist splits the numbering

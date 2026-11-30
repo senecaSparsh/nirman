@@ -224,6 +224,16 @@ export async function createSupplierInvoice(input: {
   if (!input.invoiceNumber?.trim()) throw new ServiceError("Invoice number is required");
   if (subtotal.lt(0)) throw new ServiceError("Subtotal cannot be negative");
   if (totalAmount.lt(0)) throw new ServiceError("Total amount cannot be negative");
+  // A supplier invoice can't be future-dated (1-day slack for timezone edge
+  // cases on a backdated entry).
+  if (input.invoiceDate.getTime() > Date.now() + 86_400_000) {
+    throw new ServiceError("Invoice date cannot be in the future", 400);
+  }
+  // A bill can't fall due before it exists — a dd/mm typo instantly lands
+  // on the overdue report and fires chase reminders.
+  if (input.dueDate && input.dueDate.getTime() < input.invoiceDate.getTime()) {
+    throw new ServiceError("Due date cannot be before the invoice date", 400);
+  }
 
   // Arithmetic invariants — the GL posts off totalAmount while the three-way
   // match checks the lines; a mismatch means the books and the bill disagree.

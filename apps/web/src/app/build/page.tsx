@@ -82,7 +82,7 @@ async function BuildContent() {
     // BuiltUnit has no companyId — scope through the project (same as
     // MaterialRequisition above); scopeWhere alone returns {} at COMPANY
     // scope and would count every tenant's units.
-    prisma.builtUnit.count({ where: { ...await scopeWhere("BuiltUnit"), deletedAt: null, status: "AVAILABLE", project: { companyId: company.id } } }),
+    prisma.builtUnit.count({ where: { ...await scopeWhere("BuiltUnit"), deletedAt: null, status: "AVAILABLE", saleId: null, project: { companyId: company.id } } }),
     prisma.builtUnit.count({ where: { ...await scopeWhere("BuiltUnit"), deletedAt: null, status: "SOLD", project: { companyId: company.id } } }),
     prisma.assetSale.count({ where: { ...await scopeWhere("AssetSale"), companyId: company.id, paymentStatus: { in: ["PENDING", "PARTIAL"] } } }),
     prisma.tenancy.count({ where: { ...await scopeWhere("Tenancy"), companyId: company.id, status: "ACTIVE" } }),

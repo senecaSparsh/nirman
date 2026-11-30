@@ -225,19 +225,14 @@ export async function MobileApprovals() {
   ]);
 
   const poRows = draftPOs.map((po) => {
-    const subtotal = po.lines.reduce((s, l) => s + toNum(l.qtyOrdered) * toNum(l.unitCost), 0);
-    const gstTotal = po.lines.reduce((s, l) => {
-      const rate = toNum(l.gstRate);
-      return s + toNum(l.qtyOrdered) * toNum(l.unitCost) * rate / 100;
-    }, 0);
     return {
       id: po.id,
       poNumber: po.poNumber,
       supplierName: po.supplier.name,
       createdAt: po.createdAt.toISOString(),
-      subtotal,
-      gstTotal,
-      total: subtotal + gstTotal,
+      subtotal: toNum(po.subtotal),
+      gstTotal: toNum(po.gstTotal),
+      total: toNum(po.total),
       lines: po.lines.map((l) => ({
         materialName: l.material.name,
         materialCode: l.material.code,

@@ -107,7 +107,7 @@ export const GET = apiHandler(async (_req: NextRequest) => {
       select: { id: true, paymentStatus: true },
     }),
     prisma.stockCount.count({ where: { AND: [{ location: { companyId: company.id } }, await scopeWhere("StockCount")], status: { in: ["DRAFT", "COUNTED"] } } }),
-    prisma.builtUnit.count({ where: { project: { companyId: company.id }, deletedAt: null, status: "AVAILABLE", ...builtUnitScope } }),
+    prisma.builtUnit.count({ where: { project: { companyId: company.id }, deletedAt: null, status: "AVAILABLE", saleId: null, ...builtUnitScope } }),
     prisma.materialRequisition.count({ where: { project: { companyId: company.id }, status: "APPROVED", ...reqScope } }),
     prisma.purchaseOrder.count({ where: { companyId: company.id, status: "APPROVED", ...poScope } }),
     prisma.purchaseOrder.findMany({

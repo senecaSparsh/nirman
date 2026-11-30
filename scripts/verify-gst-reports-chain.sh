@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+[ "${VERIFY_WRITES_SRG_GL:-0}" = "1" ] || { echo "refusing: this script writes fake transactions into the dev database that holds SRG REALCON books. Set VERIFY_WRITES_SRG_GL=1 only on a scratch database." >&2; exit 2; }
 # GST report (GSTR-1 / GSTR-3B) arithmetic verification:
 #   mixed sale (regular + scrap lines on ONE invoice) → GSTR-1 taxable
 #     value must equal ALL revenue credits on the JE (4000 + 4100), not

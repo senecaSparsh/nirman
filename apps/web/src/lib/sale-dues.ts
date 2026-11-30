@@ -91,3 +91,17 @@ export function saleDuesSummary(sales: SaleDueLike[]): {
   }
   return { booked, collected, dues, salesWithDues };
 }
+
+
+export function isSaleInstallmentOverdue(
+  item: { status: string; dueDate: string | null },
+  today: string | null,
+): boolean {
+  return Boolean(
+    today &&
+      item.dueDate &&
+      item.dueDate.slice(0, 10) < today &&
+      item.status !== "PAID" &&
+      item.status !== "WAIVED",
+  );
+}

@@ -107,7 +107,7 @@ export const POST = apiHandler(async (req: NextRequest) => {
           results.push({ type: item.type, id: item.id, success: false, error: "PO not found, not in DRAFT status, or you cannot approve your own PO" });
           continue;
         }
-        await approvePurchaseOrder(item.id, await getPoApprovalRole(poProjectId ?? null), user.id);
+        await approvePurchaseOrder(item.id, await getPoApprovalRole(poProjectId ?? null), user.id, undefined, true);
         results.push({ type: item.type, id: item.id, success: true });
       } else if (item.type === "requisition") {
         const reqProjectId = validReqIds.get(item.id);

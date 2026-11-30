@@ -41,8 +41,8 @@ export default async function PrintableSaleFormPage({
 
   const company = sale.company;
   const customer = sale.customer;
-  const totalPaid = sale.payments.reduce((s, p) => s + (p.status === "VOID" ? 0 : toNum(p.amount) - toNum(p.interestAmount)), 0);
-  const balanceDue = toNum(sale.salePrice) + toNum(sale.gstAmount) - totalPaid;
+  const totalPaid = sale.payments.reduce((s, p) => s + (p.status === "VOID" || p.chequeStatus === "BOUNCED" ? 0 : toNum(p.amount) - toNum(p.interestAmount)), 0);
+  const balanceDue = toNum(sale.salePrice) + toNum(sale.gstAmount) - toNum(sale.tdsAmount) - totalPaid;
 
   const sellerBorneExpenses = sale.expenses.filter((e) => e.borneBy === "SELLER");
   const clientBorneExpenses = sale.expenses.filter((e) => e.borneBy === "CLIENT");

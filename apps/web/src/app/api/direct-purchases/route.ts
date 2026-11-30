@@ -29,6 +29,9 @@ const directPurchaseSchema = z.object({
   // inward proof when WE arranged the transport.
   ewayBillNo: z.string().max(100).optional(),
   notes: z.string().max(2000).optional().nullable(),
+  // Paise-level rounding adjustment on the supplier bill (e.g. ±0.37) — the
+  // printed slip's total rarely equals the line sum exactly.
+  roundOff: z.coerce.number().min(-100).max(100).optional().nullable(),
   requisitionId: z.string().optional().nullable(),
   lines: z.array(directPurchaseLineSchema).optional().nullable(),
 });
@@ -125,6 +128,7 @@ export const POST = apiHandler(async (req: NextRequest) => {
       driverName: parsed.data.driverName ?? undefined,
       driverPhone: parsed.data.driverPhone ?? undefined,
       ewayBillNo: parsed.data.ewayBillNo ?? undefined,
+      roundOff: parsed.data.roundOff ?? undefined,
       lines: parsed.data.lines
         ? parsed.data.lines.map((l) => ({
             materialId: l.materialId,

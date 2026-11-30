@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { haptic } from "@/lib/haptic";
 import { MobileDialog } from "@/components/mobile/v2/dialog";
 import { SectionCard, UnderlineInput } from "@/components/mobile/v2/form-primitives";
+import { isValidGstin } from "@/lib/validate";
 
 /**
  * Form content for creating a supplier — used inside MobileFabModal
@@ -38,10 +39,9 @@ export function MobileNewSupplierForm({
       toast.error("Supplier name is required");
       return;
     }
-    const gstinRegex = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}[Z]{1}[0-9A-Z]{1}$/;
     const gstinVal = gstin.trim().toUpperCase();
-    if (gstinVal && !gstinRegex.test(gstinVal)) {
-      toast.error("Invalid GSTIN format (e.g., 22AAAAA0000A1Z5)");
+    if (gstinVal && !isValidGstin(gstinVal)) {
+      toast.error("Invalid GSTIN — check the 15 characters including the last check digit");
       return;
     }
     setSaving(true);

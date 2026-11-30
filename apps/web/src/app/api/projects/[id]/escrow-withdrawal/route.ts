@@ -5,12 +5,13 @@ import { PERM } from "@/lib/roles";
 import { recordEscrowWithdrawal, voidEscrowWithdrawal } from "@nirman/services";
 
 const postSchema = z.object({
-  amount: z.coerce.number().positive(),
-  purpose: z.string().min(1),
-  engineerName: z.string().min(1),
-  architectName: z.string().min(1),
-  caName: z.string().min(1),
-  certificateUrl: z.string().optional(),
+  amount: z.coerce.number().finite().positive(),
+  purpose: z.string().trim().min(1),
+  engineerName: z.string().trim().min(1),
+  architectName: z.string().trim().min(1),
+  caName: z.string().trim().min(1),
+  certificateUrl: z.string().trim().url().refine((value) => value.toLowerCase().startsWith("https://"), "Certificate link must use HTTPS"),
+  certifiedCumulativeLimit: z.coerce.number().finite().positive().max(999_999_999_999.99),
 });
 
 /** POST — record a certified RERA escrow withdrawal (posts Dr Cash/Cr 1060). */

@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { prisma } from "@nirman/db";
 import type { AreaUnit, BuiltUnitStatus, BuiltUnitType, LandParcelStatus } from "@nirman/db";
-import { projectEscrowLedgerBalance, projectPnl } from "@nirman/services";
+import { bocwCessStatus, projectEscrowLedgerBalance, projectPnl } from "@nirman/services";
 import { getCompany, toNum, getUserPermissions } from "@/lib/server";
 import { loadSiteProgress } from "@/lib/site-pour-server";
 import { PERM } from "@/lib/roles";
@@ -274,9 +274,26 @@ export async function ProjectDetailContent({ params }: { params: Promise<{ id: s
   // escrowed; the ledger tells you what IS. Drift between them means money
   // moved through the operating account.
   const escrowLedgerBalance = (await projectEscrowLedgerBalance(prisma, company.id, id)).toNumber();
-  const escrowWithdrawals = await prisma.escrowWithdrawal.findMany({
+  const [escrowWithdrawals, escrowWithdrawnAgg] = await Promise.all([
+    prisma.escrowWithdrawal.findMany({
+      where: { projectId: id },
+      orderBy: { withdrawalNo: "desc" },
+      take: 20,
+    }),
+    prisma.escrowWithdrawal.aggregate({
+      where: { projectId: id, companyId: company.id, status: "POSTED" },
+      _sum: { amount: true },
+    }),
+  ]);
+  const escrowWithdrawnTotal = toNum(escrowWithdrawnAgg._sum.amount);
+
+  // BOCW cess (D27) — assessed due vs payments for this project's
+  // welfare-board liability. bocwCessStatus returns Decimal positions;
+  // nulls mean "not computable yet" (no rate, or cost not computed).
+  const cessStatus = await bocwCessStatus(company.id, id);
+  const cessPayments = await prisma.bocwCessPayment.findMany({
     where: { projectId: id },
-    orderBy: { withdrawalNo: "desc" },
+    orderBy: { paymentDate: "desc" },
     take: 20,
   });
 
@@ -587,7 +604,7 @@ export async function ProjectDetailContent({ params }: { params: Promise<{ id: s
   const budgetTotal = project.totalBudget ? toNum(project.totalBudget) : 0;
 
   // Stats
-  const availableUnits = unitRows.filter((u) => u.status === "AVAILABLE").length;
+  const availableUnits = unitRows.filter((u) => u.status === "AVAILABLE" && u.saleId == null).length;
   const soldUnits = unitRows.filter((u) => u.saleId != null).length;
   const openPOCount = poRows.filter((p) => ["DRAFT", "APPROVED", "ORDERED", "PARTIAL"].includes(p.status)).length;
 
@@ -618,15 +635,27 @@ export async function ProjectDetailContent({ params }: { params: Promise<{ id: s
       escrowCollected,
       escrowRequired: escrowCollected * 0.7,
       escrowLedgerBalance: project.escrowAccountNo ? escrowLedgerBalance : undefined,
+      escrowWithdrawnTotal,
       escrowWithdrawals: escrowWithdrawals.map((w) => ({
         id: w.id, withdrawalNo: w.withdrawalNo, amount: toNum(w.amount), purpose: w.purpose,
         engineerName: w.engineerName, architectName: w.architectName, caName: w.caName,
-        certificateUrl: w.certificateUrl, status: w.status, createdAt: w.createdAt.toISOString(),
+        certificateUrl: __effPerms.includes(PERM.FINANCE_MANAGE) ? w.certificateUrl : null,
+        certifiedCumulativeLimit: w.certifiedCumulativeLimit == null ? null : toNum(w.certifiedCumulativeLimit),
+        status: w.status, createdAt: w.createdAt.toISOString(),
       })),
       // Withdrawal eligibility — RERA releases the escrow against engineer+
       // architect+CA certified construction cost. pnl.total is the project's
       // ledgered spend (materials + labour + contractors): the honest proxy.
       escrowSpent: toNum(pnlResult.total),
+      bocwCessRate: cessStatus.rate == null ? null : cessStatus.rate.toNumber(),
+      bocwCessRegNo: project.bocwCessRegNo,
+      bocwAssessedDue: cessStatus.assessedDue == null ? null : cessStatus.assessedDue.toNumber(),
+      bocwPaid: cessStatus.paid.toNumber(),
+      bocwOutstanding: cessStatus.outstanding == null ? null : cessStatus.outstanding.toNumber(),
+      bocwPayments: cessPayments.map((p) => ({
+        id: p.id, amount: toNum(p.amount), paymentDate: p.paymentDate.toISOString(),
+        challanNo: p.challanNo, notes: p.notes, status: p.status,
+      })),
       lciThreshold: project.lciThreshold ? toNum(project.lciThreshold) : null,
       isPossessed: project.isPossessed,
       possessionDate: project.possessionDate?.toISOString() ?? null,
@@ -705,6 +734,7 @@ export async function ProjectDetailContent({ params }: { params: Promise<{ id: s
       createdAt: d.createdAt.toISOString(),
     })),
     canManageLegal: __effPerms.includes(PERM.LEGAL_MANAGE),
+    canManageFinance: __effPerms.includes(PERM.FINANCE_MANAGE),
     canManage: __effPerms.includes(PERM.PROJECTS_MANAGE),
     canReallocate: __effPerms.includes(PERM.PROJECTS_MANAGE) || __effPerms.includes(PERM.FINANCE_MANAGE),
     quickActionPerms: {
@@ -732,6 +762,8 @@ export async function ProjectDetailContent({ params }: { params: Promise<{ id: s
     reraWebsiteUrl: project.reraWebsiteUrl ?? "",
     escrowBankName: project.escrowBankName ?? "",
     escrowAccountNo: project.escrowAccountNo ?? "",
+    bocwCessRate: project.bocwCessRate ? toNum(project.bocwCessRate) : null,
+    bocwCessRegNo: project.bocwCessRegNo ?? "",
     lciThreshold: project.lciThreshold ? toNum(project.lciThreshold) : undefined,
   };
 

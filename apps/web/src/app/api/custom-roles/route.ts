@@ -42,7 +42,7 @@ const createSchema = z.object({
   description: z.string().max(200).optional().default(""),
   baseRole: z.enum(ALL_ROLES as [string, ...string[]]).nullable().optional(),
   tier: z.number().int().min(1).max(5).optional(),
-  hierarchyLevel: z.number().int().min(1).max(6).optional(),
+  hierarchyLevel: z.number().int().min(1).max(10).optional(),
   permissions: z.array(z.string()).optional().default([]),
 });
 

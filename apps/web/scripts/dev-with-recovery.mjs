@@ -348,7 +348,8 @@ function startDevServer(args = []) {
   // must explicitly pass --webpack to get the stable webpack bundler.
   // Webpack dev is slower but doesn't have the cache-desync issues.
   const bundlerFlag = useWebpackFallback ? ["--webpack"] : ["--turbopack"];
-  const fullArgs = ["next", "dev", ...bundlerFlag, ...args];
+  const host = process.env.DEV_HOST || "127.0.0.1";
+  const fullArgs = ["next", "dev", ...bundlerFlag, "-H", host, ...args];
 
   const bundlerLabel = useWebpackFallback ? "webpack (fallback)" : "turbopack";
   log(`starting: next dev ${bundlerFlag.join(" ")} [${bundlerLabel}]`);

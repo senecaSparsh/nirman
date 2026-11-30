@@ -145,7 +145,13 @@ export function BuiltUnitsView({
     if (unitId && units.length > 0) {
       const unit = units.find((u) => u.id === unitId);
       if (unit) {
-        if (action === "sell" && canSell) setSellTarget(unit);
+        if (action === "sell" && canSell) {
+          // A unit can be status=AVAILABLE yet bound to a sale (deposit not
+          // yet recorded) — opening the sell dialog on it invites a double
+          // booking; the server also rejects it at submit.
+          if (unit.saleId == null) setSellTarget(unit);
+          else toast.error(`Unit ${unit.unitNumber} is already booked — record payment on its active sale instead.`);
+        }
         else if (action === "valuate") setValuating(unit);
       }
     }
@@ -168,7 +174,9 @@ export function BuiltUnitsView({
 
   // ── Portfolio metrics ──
   const _portfolio = useMemo(() => {
-    const available = units.filter((u) => u.status === "AVAILABLE");
+    // Truly sellable = AVAILABLE and not bound to a sale — a unit keeps
+    // status=AVAILABLE until its first deposit, so status alone over-counts.
+    const available = units.filter((u) => u.status === "AVAILABLE" && u.saleId == null);
     // "Sold" = has an active sale (unit may be RESERVED during staged sale flow)
     const sold = units.filter((u) => u.saleId != null);
     const sellableValue = available.reduce((s, u) => s + toNum((u.askingPrice ?? 0)), 0);
@@ -335,7 +343,7 @@ export function BuiltUnitsView({
     return (
       <>
         {canEdit && !isSold && renderTransitionButtons(u)}
-        {u.status === "AVAILABLE" && canSell && (
+        {u.status === "AVAILABLE" && u.saleId == null && canSell && (
           <Button
             variant="brand"
             size="sm"
@@ -367,7 +375,7 @@ export function BuiltUnitsView({
             variant="ghost"
             size="sm"
             className="h-7"
-            onClick={() => { window.location.href = `/sales`; }}
+            onClick={() => router.push(`/sales/${u.saleId}`)}
             title="View sale"
           >
             Sale <ArrowRight className="h-3.5 w-3.5" />
@@ -518,6 +526,11 @@ export function BuiltUnitsView({
                 render: (u) => (
                   <div className="flex items-center gap-1.5">
                     <StatusPill status={u.status} />
+                    {u.status === "AVAILABLE" && u.saleId != null && (
+                      <span className="text-micro px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-400 font-medium" title="An active sale exists but no deposit is recorded yet — the unit is not sellable">
+                        Booked — unpaid
+                      </span>
+                    )}
                     {u.originType === "PURCHASED" && (
                       <span className="text-micro px-1.5 py-0.5 rounded bg-primary/10 text-primary font-medium">
                         Purchased
@@ -907,8 +920,9 @@ function UnitCard({
   onSell: (u: BuiltUnitRow) => void;
   renderTransitions: (u: BuiltUnitRow) => React.ReactNode[];
 }) {
+  const router = useRouter();
   const isSold = u.status === "SOLD";
-  const isAvailable = u.status === "AVAILABLE";
+  const isAvailable = u.status === "AVAILABLE" && u.saleId == null;
   const hasTransitions = (VALID_TRANSITIONS[u.status] ?? []).length > 0;
   const canEditUnit = u.status === "PLANNED" || u.status === "UNDER_CONSTRUCTION";
 
@@ -949,6 +963,11 @@ function UnitCard({
           {!isSold && (
             <div className="flex items-center gap-1">
               <StatusPill status={u.status} className="shrink-0 text-micro px-1 py-0" />
+              {u.status === "AVAILABLE" && u.saleId != null && (
+                <span className="text-micro px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-400 font-medium" title="An active sale exists but no deposit is recorded yet — the unit is not sellable">
+                  Booked — unpaid
+                </span>
+              )}
               {u.originType === "PURCHASED" && (
                 <span className="text-micro px-1.5 py-0.5 rounded bg-primary/10 text-primary font-medium">
                   Purchased
@@ -1064,7 +1083,7 @@ function UnitCard({
                   variant="ghost"
                   size="sm"
                   className="h-5 px-1.5 text-micro"
-                  onClick={() => { window.location.href = `/sales`; }}
+                  onClick={(e) => { e.stopPropagation(); router.push(`/sales/${u.saleId}`); }}
                   title="View sale"
                 >
                   View <ArrowRight className="ml-0.5 h-2.5 w-2.5" />
@@ -1075,6 +1094,11 @@ function UnitCard({
           {isAvailable && canEdit && !hasTransitions && (
             <div className="border-t border-border/50 pt-1.5 text-micro text-muted-foreground/50">
               Ready to sell
+            </div>
+          )}
+          {u.status === "AVAILABLE" && u.saleId != null && (
+            <div className="border-t border-border/50 pt-1.5 text-micro text-muted-foreground/50">
+              Booked — sale pending
             </div>
           )}
         </div>

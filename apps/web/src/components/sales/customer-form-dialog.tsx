@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/field";
-import { required, phone, email, gstin } from "@/lib/validate";
+import { required, phone, email, gstin, pan } from "@/lib/validate";
 import { useInlineValidation, type ValidationRules } from "@/lib/use-inline-validation";
 import type { CustomerRow } from "@/lib/types";
 
@@ -17,6 +17,7 @@ type FormState = {
   phone: string;
   email: string;
   gstin: string;
+  pan: string;
   address: string;
 };
 
@@ -39,6 +40,7 @@ export function CustomerFormDialog({
     phone: customer?.phone ?? "",
     email: customer?.email ?? "",
     gstin: customer?.gstin ?? "",
+    pan: customer?.pan ?? "",
     address: customer?.address ?? "",
   });
 
@@ -47,6 +49,7 @@ export function CustomerFormDialog({
     phone: (v) => phone(v as string),
     email: (v) => email(v as string),
     gstin: (v) => gstin(v as string),
+    pan: (v) => pan(v as string),
   };
   const { errors, onBlur, validateAll, clearError, clearAll } = useInlineValidation<FormState>(validationRules);
 
@@ -59,6 +62,7 @@ export function CustomerFormDialog({
       phone: customer?.phone ?? "",
       email: customer?.email ?? "",
       gstin: customer?.gstin ?? "",
+      pan: customer?.pan ?? "",
       address: customer?.address ?? "",
     });
   }, [open, customer, clearAll]);
@@ -81,6 +85,7 @@ export function CustomerFormDialog({
         phone: form.phone.trim() || null,
         email: form.email.trim() || null,
         gstin: form.gstin.trim() || null,
+        pan: form.pan.trim().toUpperCase() || null,
         address: form.address.trim() || null,
       };
       const url = customer ? `/api/customers/${customer.id}` : "/api/customers";
@@ -137,9 +142,14 @@ export function CustomerFormDialog({
             <Input aria-label="Email" type="email" value={form.email} onChange={(e) => set("email", e.target.value)} onBlur={() => onBlur("email", form)} aria-invalid={!!errors.email} placeholder="customer@example.com" />
           </Field>
         </div>
-        <Field label="GSTIN" error={errors.gstin}>
-          <Input value={form.gstin} onChange={(e) => set("gstin", e.target.value)} onBlur={() => onBlur("gstin", form)} aria-invalid={!!errors.gstin} placeholder="29ABCDE1234F1Z5" />
-        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="GSTIN" error={errors.gstin}>
+            <Input value={form.gstin} onChange={(e) => set("gstin", e.target.value)} onBlur={() => onBlur("gstin", form)} aria-invalid={!!errors.gstin} placeholder="29ABCDE1234F1Z5" />
+          </Field>
+          <Field label="PAN" error={errors.pan}>
+            <Input value={form.pan} onChange={(e) => set("pan", e.target.value.toUpperCase())} onBlur={() => onBlur("pan", form)} aria-invalid={!!errors.pan} placeholder="ABCDE1234F" maxLength={10} />
+          </Field>
+        </div>
         <Field label="Address">
           <Textarea aria-label="Flat/house no, street, area, city, PIN" value={form.address} onChange={(e) => set("address", e.target.value)} rows={2} placeholder="Flat/house no, street, area, city, PIN" />
         </Field>

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+[ "${VERIFY_WRITES_SRG_GL:-0}" = "1" ] || { echo "refusing: this script writes fake transactions into the dev database that holds SRG REALCON books. Set VERIFY_WRITES_SRG_GL=1 only on a scratch database." >&2; exit 2; }
 # Petty-cash chain verification:
 #   float ₹5000 → Dr 1200(PETTY_CASH) / Cr 1000 — cash moves to the imprest
 #   topup ₹2000 → same legs again

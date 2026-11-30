@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+if (process.env.ALLOW_DEV_DB_WRITES !== "1") { console.error("refusing: this script writes to the dev database that holds SRG REALCON's books. Set ALLOW_DEV_DB_WRITES=1 only against a scratch database."); process.exit(2); }
 /**
  * migrate-departments.mjs — one-time data migration to backfill
  * Employee.departmentId from the free-text User.department field.

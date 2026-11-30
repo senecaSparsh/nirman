@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { quickCreateMaterial } from "@nirman/services";
 import { PERM } from "@/lib/roles";
 import { apiHandler, getCompany, json, requirePermission } from "@/lib/server";
+import { canonicalUnit } from "@/lib/import-sheet";
 import { z } from "zod";
 
 const quickCreateSchema = z.object({
@@ -36,7 +37,7 @@ export const POST = apiHandler(async (req: NextRequest) => {
     const material = await quickCreateMaterial({
       name: parsed.data.name,
       categoryId: parsed.data.categoryId,
-      unit: parsed.data.unit,
+      unit: canonicalUnit(parsed.data.unit),
       grade: parsed.data.grade ?? null,
       specification: parsed.data.specification ?? null,
       standardCost: parsed.data.standardCost,

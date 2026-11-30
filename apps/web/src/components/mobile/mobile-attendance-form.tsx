@@ -308,7 +308,7 @@ export function MobileAttendanceForm({
             (data.skippedUnknown ? ` (${data.skippedUnknown} not found/inactive)` : ""),
         );
       } else {
-        toast.success(`Attendance saved for ${employees.length} workers`);
+        toast.success(`Attendance saved for ${allEmployees.length} workers`);
       }
       // Record smart defaults for next time
       if (fProject) recordDefaults({ project: fProject });
@@ -722,7 +722,7 @@ export function MobileAttendanceForm({
             ) : (
               <CheckCircle2 className="size-3.5" />
             )}
-            {submitting ? "Saving…" : periodLocked ? `Locked — payroll ${periodLocked.status.toLowerCase()}` : `Save Attendance (${employees.length})`}
+            {submitting ? "Saving…" : periodLocked ? `Locked — payroll ${periodLocked.status.toLowerCase()}` : `Save Attendance (${allEmployees.length})`}
           </button>
         </div>
       </div>

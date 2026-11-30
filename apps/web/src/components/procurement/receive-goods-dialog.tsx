@@ -129,6 +129,15 @@ export function ReceiveGoodsDialog({
   const [unloadingSlipNo, setUnloadingSlipNo] = useState("");
   const [unloadingLocation, setUnloadingLocation] = useState("");
   const [unloadingRemarks, setUnloadingRemarks] = useState("");
+  const [gateInAt, setGateInAt] = useState("");
+  const [maxArrival, setMaxArrival] = useState("");
+  useEffect(() => {
+    if (open) {
+      const d = new Date();
+      d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+      setMaxArrival(d.toISOString().slice(0, 16));
+    }
+  }, [open]);
   const [shortageRemarks, setShortageRemarks] = useState("");
   const [receivingPhotoUrl, setReceivingPhotoUrl] = useState("");
 
@@ -180,6 +189,16 @@ export function ReceiveGoodsDialog({
     if (!po) return;
     const toReceive = lines.filter((l) => Number(l.qtyToReceive) > 0);
     if (toReceive.length === 0) return toast.error("Enter a quantity to receive for at least one line");
+    // Mirrors the API contract — a receipt with zero proof can't be audited.
+    const hasProof =
+      gateEntryNo.trim().length > 0 ||
+      challanNo.trim().length > 0 ||
+      wbTicketNo.trim().length > 0 ||
+      unloadingSlipNo.trim().length > 0 ||
+      receivingPhotoUrl.trim().length > 0;
+    if (!hasProof) {
+      return toast.error("Add proof of delivery — gate pass no., challan no., kanta parchi no., unloading slip, or a receiving photo URL");
+    }
 
     // Validate no over-receipt
     for (const l of toReceive) {
@@ -234,6 +253,8 @@ export function ReceiveGoodsDialog({
           tareWeight: wbTare ? Number(wbTare) : undefined,
           netWeight: wbNet ? Number(wbNet) : undefined,
           // Unloading + shortage
+          gateInAt: gateInAt ? new Date(gateInAt).toISOString() : undefined,
+          unloadedAt: gateInAt ? new Date(gateInAt).toISOString() : undefined,
           unloadingSlipNo: unloadingSlipNo.trim() || undefined,
           unloadingLocation: unloadingLocation.trim() || undefined,
           unloadingRemarks: unloadingRemarks.trim() || undefined,
@@ -264,7 +285,7 @@ export function ReceiveGoodsDialog({
       setDeliveryMode(""); setVehicleNumber(""); setVehicleType("");
       setDriverName(""); setDriverPhone(""); setTransporterName("");
       setWbTicketNo(""); setWbGross(""); setWbTare(""); setWbNet("");
-      setUnloadingSlipNo(""); setUnloadingLocation(""); setUnloadingRemarks(""); setShortageRemarks(""); setReceivingPhotoUrl("");
+      setUnloadingSlipNo(""); setUnloadingLocation(""); setUnloadingRemarks(""); setShortageRemarks(""); setReceivingPhotoUrl(""); setGateInAt("");
       router.refresh();
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Unknown error");
@@ -282,7 +303,7 @@ export function ReceiveGoodsDialog({
   return (
     <Dialog
       open={open}
-      onOpenChange={(o) => { onOpenChange(o); if (!o) { setLines([]); setNotes(""); setGateEntryNo(""); setChallanNo(""); setInvoiceNo(""); setDeliveryMode(""); setVehicleNumber(""); setVehicleType(""); setDriverName(""); setDriverPhone(""); setTransporterName(""); setWbTicketNo(""); setWbGross(""); setWbTare(""); setWbNet(""); setUnloadingSlipNo(""); setUnloadingLocation(""); setUnloadingRemarks(""); setShortageRemarks(""); setReceivingPhotoUrl(""); } }}
+      onOpenChange={(o) => { onOpenChange(o); if (!o) { setLines([]); setNotes(""); setGateEntryNo(""); setChallanNo(""); setInvoiceNo(""); setDeliveryMode(""); setVehicleNumber(""); setVehicleType(""); setDriverName(""); setDriverPhone(""); setTransporterName(""); setWbTicketNo(""); setWbGross(""); setWbTare(""); setWbNet(""); setUnloadingSlipNo(""); setUnloadingLocation(""); setUnloadingRemarks(""); setShortageRemarks(""); setReceivingPhotoUrl(""); setGateInAt(""); } }}
       title={`Make GRN — ${po.poNumber}`}
       description={`Supplier: ${po.supplier.name} · Receiving at: ${po.destinationLocation.name}`}
       className="max-w-2xl"
@@ -447,6 +468,17 @@ export function ReceiveGoodsDialog({
                     onChange={(e) => setInvoiceNo(e.target.value)}
                     className="font-mono text-sm mt-1"
                   />
+                </div>
+                <div>
+                  <Label className="text-xs">Goods arrived at (actual)</Label>
+                  <Input aria-label="Goods arrived at"
+                    type="datetime-local"
+                    value={gateInAt}
+                    max={maxArrival}
+                    onChange={(e) => setGateInAt(e.target.value)}
+                    className="text-sm mt-1"
+                  />
+                  <p className="text-[10px] text-muted-foreground mt-0.5">Only if goods came earlier — entry time is auto-saved</p>
                 </div>
               </div>
 

@@ -157,19 +157,30 @@ export const PATCH = apiHandler(async (req: NextRequest, { params }: { params: P
       } catch (err) { console.warn("DPR approval notification failed:", err); }
 
       // DPR-Finance Bridge: auto-generate MaterialIssue from approved DPR
-      // (best-effort — failures don't block the approval)
+      // (best-effort — failures don't block the approval, but they must be
+      // visible: an approved DPR that moved no stock is a cost/posting gap the
+      // approver needs to see and retry, not a silent console.error)
+      let bridge: { generated: boolean; linesCreated?: number; skipped?: number; error?: string } = { generated: false };
       try {
         const result = await generateMaterialIssueFromDPR(id, user.id);
-        if (result && result.materialIssueId) {
-          revalidatePath("/m/dprs");
-          return json({ ok: true, materialIssueGenerated: true, linesCreated: result.linesCreated, skipped: result.skipped });
+        if (result) {
+          // result === null means dedup-guard (already generated) or no
+          // material lines — nothing to report either way.
+          bridge = { generated: !!result.materialIssueId, linesCreated: result.linesCreated, skipped: result.skipped };
         }
       } catch (err) {
         console.error(`[dpr-finance-bridge] Failed to generate MaterialIssue from DPR ${id}:`, err);
+        bridge = { generated: false, error: err instanceof Error ? err.message : "Material issue generation failed" };
       }
 
       revalidatePath("/m/dprs");
-      return json({ ok: true });
+      return json({
+        ok: true,
+        materialIssueGenerated: bridge.generated,
+        ...(bridge.linesCreated !== undefined ? { linesCreated: bridge.linesCreated } : {}),
+        ...(bridge.skipped !== undefined ? { skipped: bridge.skipped } : {}),
+        ...(bridge.error ? { materialIssueError: bridge.error } : {}),
+      });
     } catch (err: unknown) {
       return json({ error: (err instanceof Error ? err.message : "Failed") }, { status: 400 });
     }

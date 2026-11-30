@@ -10,6 +10,7 @@ import { cn, formatCurrencyCompact, formatCurrency } from "@/lib/utils";
 import { useTodayDateState } from "@/lib/use-today-date";
 import { haptic } from "@/lib/haptic";
 import { useOptimisticAction } from "@/lib/use-optimistic-action";
+import { useConfirm } from "@/lib/use-confirm";
 import { ActionBar } from "@/components/mobile/v2/primitives";
 import { MobileSelectWithCreate } from "@/components/mobile/MobileSelectWithCreate";
 import { MobileNewMaterialDialog } from "@/app/m/materials/MobileNewMaterialDialog";
@@ -21,6 +22,7 @@ interface PoPayload {
   status: string;
   supplierName: string;
   createdById?: string | null;
+  total: number;
 }
 
 /**
@@ -63,6 +65,7 @@ export function MobilePoActions({
   const [visibleStatus, setVisibleStatus] = useState(po.status);
   const [showAddLine, setShowAddLine] = useState(false);
   const [showPay, setShowPay] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
 
   const approveAction = useOptimisticAction({
     endpoint: `/api/purchase-orders/${po.id}`,
@@ -71,9 +74,18 @@ export function MobilePoActions({
     optimisticUpdate: () => setVisibleStatus("ORDERED"),
     revert: () => setVisibleStatus("DRAFT"),
     successMessage: `PO ${po.poNumber} approved & ordered`,
-    successDescription: "The order has been placed with the supplier automatically.",
+    successDescription: "Marked as ordered. The app doesn't contact the supplier, so send them the PO yourself.",
     hapticOnSuccess: [10, 30, 10],
   });
+
+  async function approveWithConfirm() {
+    const ok = await confirm({
+      title: `Approve & order ${po.poNumber}?`,
+      description: `${formatCurrency(po.total)} to ${po.supplierName}. Approval marks it ordered. The app doesn't contact the supplier, so send the PO to them yourself.`,
+      confirmLabel: "Approve & order",
+    });
+    if (ok) approveAction.execute();
+  }
 
   const orderAction = useOptimisticAction({
     endpoint: `/api/purchase-orders/${po.id}`,
@@ -82,7 +94,7 @@ export function MobilePoActions({
     optimisticUpdate: () => setVisibleStatus("ORDERED"),
     revert: () => setVisibleStatus("APPROVED"),
     successMessage: `PO ${po.poNumber} ordered`,
-    successDescription: "The supplier has been sent the order.",
+    successDescription: "Marked as ordered. The app doesn't contact the supplier, so send them the PO yourself.",
     hapticOnSuccess: [10, 30, 10],
   });
 
@@ -145,11 +157,12 @@ export function MobilePoActions({
 
   return (
     <ActionBar>
+      {confirmDialog}
       <div className="space-y-2">
         {showApprove && showCancel ? (
           <div className="flex gap-2">
             <ActionButton
-              onClick={() => approveAction.execute()}
+              onClick={approveWithConfirm}
               busy={approveAction.isPending}
               icon={CheckCircle2}
               label="Approve & Order"
@@ -169,7 +182,7 @@ export function MobilePoActions({
           <>
             {showApprove && (
               <ActionButton
-                onClick={() => approveAction.execute()}
+                onClick={approveWithConfirm}
                 busy={approveAction.isPending}
                 icon={CheckCircle2}
                 label="Approve & Order"

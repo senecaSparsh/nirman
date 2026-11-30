@@ -12,6 +12,7 @@ import { PageLoading } from "@/components/page-loading";
 import { NoAccess } from "@/components/no-access";
 import { SaleDetailPageClient } from "./sale-detail-client";
 import type { AssetSaleRow } from "@/lib/types";
+import { sumAcceptedSalePrincipalPayments } from "@nirman/services/sale-policy";
 
 export const metadata = { title: "Sale Detail" };
 
@@ -81,7 +82,8 @@ async function SaleDetailContent({
       : null,
   ]);
 
-  const totalPaid = sale.payments.reduce((sum, p) => sum + (p.status === "VOID" ? 0 : toNum(p.amount) - toNum(p.interestAmount)), 0);
+  const totalPaid = sale.payments.reduce((sum, p) => sum + (p.status === "VOID" || p.chequeStatus === "PENDING" || p.chequeStatus === "BOUNCED" ? 0 : toNum(p.amount) - toNum(p.interestAmount)), 0);
+  const totalRecorded = Math.max(toNum(sale.depositAmount ?? 0), sumAcceptedSalePrincipalPayments(sale.payments).toNumber());
   const canManage = __effPerms.includes(PERM.SALES_MANAGE);
 
   const row: AssetSaleRow = {
@@ -175,7 +177,8 @@ async function SaleDetailContent({
     paymentMode: sale.paymentMode,
     notes: sale.notes,
     totalPaid,
-    balanceDue: toNum(sale.salePrice) + toNum(sale.gstAmount) - totalPaid,
+    totalRecorded,
+    balanceDue: toNum(sale.salePrice) + toNum(sale.gstAmount) - totalPaid - toNum(sale.tdsAmount),
     paymentCount: sale.payments.length,
     atsDocumentUrl: sale.atsDocumentUrl,
     atsDocumentName: sale.atsDocumentName,

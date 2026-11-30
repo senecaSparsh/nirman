@@ -139,6 +139,15 @@ export function MobileReceiveDialog({
   const [unloadingSlipNo, setUnloadingSlipNo] = useState("");
   const [unloadingLocation, setUnloadingLocation] = useState("");
   const [unloadingRemarks, setUnloadingRemarks] = useState("");
+  const [arrivedAt, setArrivedAt] = useState("");
+  const [maxArrival, setMaxArrival] = useState("");
+  useEffect(() => {
+    if (open) {
+      const d = new Date();
+      d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+      setMaxArrival(d.toISOString().slice(0, 16));
+    }
+  }, [open]);
 
   // Quick-add material state
   const [showQuickAdd, setShowQuickAdd] = useState(false);
@@ -452,6 +461,7 @@ export function MobileReceiveDialog({
     setTareWt("");
     setNetWt("");
     setUnloadingSlipNo("");
+    setArrivedAt("");
     setUnloadingLocation("");
     setUnloadingRemarks("");
     setRejectReason("");
@@ -630,7 +640,8 @@ export function MobileReceiveDialog({
           gatePassNo: gatePassMode === "gatePass" ? (gatePassNo.trim() || undefined) : undefined,
           receivingPhotoUrl: gatePassMode === "receiving" ? (receivingPhoto?.url || undefined) : undefined,
           unloadingSlipNo: unloadingSlipNo.trim() || undefined,
-          unloadedAt: new Date().toISOString(),
+          gateInAt: arrivedAt ? new Date(arrivedAt).toISOString() : undefined,
+          unloadedAt: arrivedAt ? new Date(arrivedAt).toISOString() : new Date().toISOString(),
           unloadingLocation: unloadingLocation.trim() || undefined,
           unloadingRemarks: unloadingRemarks.trim() || undefined,
         }),
@@ -1258,6 +1269,20 @@ export function MobileReceiveDialog({
               <div className="grid grid-cols-2 gap-2">
                 <TextField label="Unload At" value={unloadingLocation} onChange={setUnloadingLocation} placeholder="Bay / yard / shed" />
                 <TextField label="Unload Notes" value={unloadingRemarks} onChange={setUnloadingRemarks} placeholder="Stacking / damage" />
+              </div>
+              <div>
+                <label className="text-m-caption font-semibold uppercase tracking-wide block mb-1" style={{ color: "var(--color-ink-500)" }}>
+                  Goods arrived at (actual)
+                </label>
+                <input aria-label="Arrived At"
+                  type="datetime-local"
+                  value={arrivedAt}
+                  max={maxArrival}
+                  onChange={(e) => setArrivedAt(e.target.value)}
+                  className="w-full h-7 px-1 text-m-caption outline-none border-b focus:border-b-2 transition-colors"
+                  style={{ backgroundColor: "transparent" }}
+                />
+                <p className="text-[10px] mt-0.5" style={{ color: "var(--color-ink-500)" }}>Only fill if goods came earlier (e.g. last night) — entry time is auto-saved</p>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <TextField label="Invoice No." value={invoiceNumber} onChange={setInvoiceNumber} placeholder="If with goods" mono />

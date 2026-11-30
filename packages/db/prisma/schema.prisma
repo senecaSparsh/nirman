@@ -36,6 +36,8 @@ model Company {
   // GL period lock — no journal entry may post with entryDate on or before
   // this date. Finance advances it after each filing (GSTR / month close).
   glLockedUntil              DateTime?
+  // Optional modules switched off for this company (rbac OPTIONAL_MODULE_KEYS).
+  disabledModules            String[]  @default([])
   // Public property-discovery page — when on, /properties/<companyId> renders
   // the company's LISTED portal listings and accepts enquiries that land as
   // PORTAL-source leads. Off by default: an entity that doesn't sell units
@@ -148,6 +150,7 @@ model Company {
   leads                        Lead[]
   integrationConfigs           IntegrationConfig[]
   quotationRequests            QuotationRequest[]
+  closedPeriodOverrides        ClosedPeriodOverride[]
   vehicles                     Vehicle[]
   vehicleTrips                 VehicleTrip[]
   gatePasses                   GatePass[]
@@ -1337,6 +1340,13 @@ model Project {
   escrowBankName        String?
   escrowAccountNo       String?
   escrowWithdrawals     EscrowWithdrawal[]
+  // ── BOCW cess (BOCW Cess Act 1996) ──
+  // 1–2% of construction cost payable to the state building & other
+  // construction workers' welfare board; self-assessed, with 2%/month
+  // interest on delay. Rate is per-project because it varies by state.
+  bocwCessRate          Decimal?           @db.Decimal(5, 2) // % — 1–2 by state; null = not registered/assessed yet
+  bocwCessRegNo         String? // welfare-board registration number for this project
+  bocwCessPayments      BocwCessPayment[]
   // ── Possession tracking ──
   // For built-unit projects: tracks whether possession has been handed over
   // to buyers / the company has taken possession of the constructed units.
@@ -4145,6 +4155,7 @@ model Customer {
   phone     String?
   email     String?
   gstin     String?
+  pan       String? // buyer's PAN — needed to verify their Form 26QB deposit (194-IA) and chase Form 16B
   address   String?
   // Optimistic locking — see Material.version comment
   version   Int       @default(0)
@@ -4496,11 +4507,32 @@ model EscrowWithdrawal {
   architectName  String
   caName         String // practising chartered accountant
   certificateUrl String? // uploaded signed certificate (Form 3 style)
+  certifiedCumulativeLimit Decimal? @db.Decimal(14, 2) // CA-certified maximum total withdrawals to date
   status         String   @default("POSTED") // POSTED | VOID
   voidReason     String?
   postedById     String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
+
+  @@index([projectId])
+  @@index([companyId])
+}
+
+model BocwCessPayment {
+  id          String   @id @default(cuid())
+  companyId   String
+  projectId   String
+  amount      Decimal  @db.Decimal(14, 2)
+  paymentDate DateTime @default(now())
+  challanNo   String? // welfare-board challan / e-receipt number
+  notes       String?
+  status      String   @default("POSTED") // POSTED | VOID
+  voidReason  String?
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
 
@@ -7653,4 +7685,29 @@ model SmsOutbox {
 
   @@index([companyId, status])
   @@index([status, createdAt])
+}
+
+// Soft period lock override — the books lock via `Company.glLockedUntil`
+// (a date threshold: journal entries dated on/before it are rejected in
+// postJournalEntry). Decided policy (LAUNCH-BOARD): blocked by default,
+// OWNER-only override with a logged reason.
+//
+// One-shot grant: lets `userId` post ONE journal entry dated inside `month`
+// (first-of-month UTC bucket). Consumed (usedAt set) inside the posting
+// transaction and logged as a PERIOD_LOCK_OVERRIDE audit row — the grant
+// cannot be reused.
+model ClosedPeriodOverride {
+  id          String    @id @default(cuid())
+  companyId   String
+  month       DateTime  @db.Date
+  userId      String
+  reason      String
+  createdAt   DateTime  @default(now())
+  grantedById String?
+  usedAt      DateTime?
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, month, userId])
+  @@index([companyId, month])
 }

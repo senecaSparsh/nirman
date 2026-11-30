@@ -629,10 +629,10 @@ export function SellAssetDialog({
                 <Input id="sa-init" type="number" min="0" step="0.01" value={form.initialPayment} onChange={(e) => set("initialPayment", e.target.value)} placeholder="0" />
                 {salePriceNum > 0 &&
                   (form.assetType !== "LAND" || !!form.projectId) &&
-                  !form.atsDate && !atsDocUrl && (
+                  !(form.atsNo.trim() && form.atsDate && atsDocUrl) && (
                   <p className={`text-caption ${initialPaymentNum > salePriceNum * 0.1 ? "text-danger" : "text-muted-foreground"}`}>
-                    RERA cap: max 10% before agreement = {formatCurrency(salePriceNum * 0.1)}.
-                    {initialPaymentNum > salePriceNum * 0.1 && " Fill the ATS date or upload the ATS to collect more."}
+                    RERA cap: max 10% before a registered agreement = {formatCurrency(salePriceNum * 0.1)}.
+                    {initialPaymentNum > salePriceNum * 0.1 && " Enter the ATS registration number and date, and attach the signed agreement, before collecting more."}
                   </p>
                 )}
               </div>

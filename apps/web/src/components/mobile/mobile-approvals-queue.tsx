@@ -230,10 +230,18 @@ const [claimRejectReason, setClaimRejectReason] = useState("");
    type === "po" ? "purchase order" : type === "requisition" ? "requisition"
    : type === "gatePass" ? "gate pass" : type === "dpr" ? "DPR"
    : type === "expense" ? "expense" : type === "raBill" ? "RA bill" : "claim";
+ // Money types show the total at stake — approving "48 items" is abstract,
+ // approving ₹23.6 Cr is a decision.
+ const moneyTotal =
+  type === "po" ? visiblePOs.reduce((s, p) => s + p.total, 0)
+  : type === "expense" ? visibleExpenses.reduce((s, e) => s + e.amount, 0)
+  : type === "raBill" ? visibleRaBills.reduce((s, b) => s + b.netPayable, 0)
+  : type === "claim" ? visibleClaims.reduce((s, c) => s + c.totalAmount, 0)
+  : 0;
  const ok = await confirm({
-   title: `Approve ${count} ${noun}${count === 1 ? "" : "s"}?`,
-   description: `This approves all ${count} visible ${noun}${count === 1 ? "" : "s"} at once. Reject items individually if any need changes.`,
-   confirmLabel: `Approve ${count}`,
+   title: `${type === "po" ? "Approve & order" : "Approve"} ${count} ${noun}${count === 1 ? "" : "s"}?`,
+   description: `This ${type === "po" ? "approves and marks ordered" : "approves"} all ${count} visible ${noun}${count === 1 ? "" : "s"} at once${moneyTotal > 0 ? ` — total ${formatCurrency(moneyTotal)}` : ""}. ${type === "po" ? "The app doesn't contact suppliers. " : ""}Reject items individually if any need changes.`,
+   confirmLabel: `${type === "po" ? "Approve & order" : "Approve"} ${count}`,
  });
  if (!ok) return;
  haptic(10);
@@ -325,7 +333,7 @@ const [claimRejectReason, setClaimRejectReason] = useState("");
  const { succeeded, failed } = data.summary;
  if (succeeded > 0) {
  haptic([10, 40, 80]);
- toast.success(`Approved ${succeeded} ${type === "po" ? "PO" : type === "requisition" ? "indent" : "gate pass"}${succeeded === 1 ? "" : "s"}`);
+ toast.success(`${type === "po" ? "Approved & ordered" : "Approved"} ${succeeded} ${type === "po" ? "PO" : type === "requisition" ? "indent" : "gate pass"}${succeeded === 1 ? "" : "s"}`);
  }
  if (failed > 0) {
  toast.error(`${failed} item${failed === 1 ? "" : "s"} failed to approve`);
@@ -443,6 +451,12 @@ function advanceToNext(type: "po" | "requisition" | "gatePass" | "dpr" | "expens
  }
 
  async function approvePo(po: PoRow) {
+const ok = await confirm({
+  title: `Approve & order ${po.poNumber}?`,
+  description: `${formatCurrency(po.total)} to ${po.supplierName}. Approval marks it ordered. The app doesn't contact the supplier, so send the PO to them yourself.`,
+  confirmLabel: "Approve & order",
+});
+if (!ok) return;
  haptic(10);
  setPoStates((s) => ({ ...s, [po.id]: "approving" }));
  try {
@@ -454,7 +468,7 @@ function advanceToNext(type: "po" | "requisition" | "gatePass" | "dpr" | "expens
  const data = await res.json();
  if (!res.ok) throw new Error(data.error ?? "Failed to approve PO");
  toast.success(`PO ${po.poNumber} approved & ordered`, {
-   description: "The order has been placed with the supplier automatically.",
+   description: "Marked as ordered. The app doesn't contact the supplier, so send them the PO yourself.",
    action: { label: "View PO", onClick: () => router.push(`/m/procurement/${po.id}`) },
  });
  setPoStates((s) => ({ ...s, [po.id]: "approved" }));
@@ -912,7 +926,7 @@ async function approveGp(gp: GatePassRow) {
  className="flex items-center gap-1 rounded-[0.375rem] px-2 py-1 text-m-caption font-semibold text-m-body press disabled:opacity-50" style={{ backgroundColor: "var(--color-go)", color: "var(--color-paper)" }}
  >
  {batchApproving ? <Loader2 className="size-3 animate-spin" /> : <CheckCheck className="size-3" />}
- Approve All
+ Approve & order all
  </button>
  )}
  </div>
@@ -933,6 +947,7 @@ async function approveGp(gp: GatePassRow) {
  ageAt={po.createdAt}
  state={state}
  onApprove={() => approvePo(po)}
+  approveLabel="Approve & order"
  onReject={() => rejectPo(po)}
  snoozeId={`approval:po:${po.id}`}
  snoozeLabel={`PO ${po.poNumber}`}
@@ -1778,6 +1793,7 @@ function ApprovalCard({
  ageAt,
  state,
  onApprove,
+  approveLabel = "Approve",
  onReject,
  snoozeId,
  snoozeLabel,
@@ -1795,6 +1811,7 @@ function ApprovalCard({
  ageAt?: string;
  state: ItemState;
  onApprove: () => void;
+  approveLabel?: string;
  onReject?: () => void;
  snoozeId?: string;
  snoozeLabel?: string;
@@ -1861,7 +1878,7 @@ function ApprovalCard({
  ) : (
  <CheckCircle2 className="h-4 w-4" />
  )}
- Approve
+ {approveLabel}
  </button>
  {onReject && (
  <button
