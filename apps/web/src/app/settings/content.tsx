@@ -142,6 +142,7 @@ export async function SettingsContent() {
         upiId: company.upiId,
         glLockedUntil: company.glLockedUntil?.toISOString() ?? null,
         publicListingsEnabled: company.publicListingsEnabled,
+        disabledModules: company.disabledModules,
         address: company.address,
         lat: company.lat,
         lng: company.lng,

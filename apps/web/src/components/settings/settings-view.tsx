@@ -21,7 +21,7 @@ import { SelectWithCreate } from "@/components/ui/select-with-create";
 import { ProjectFormDialog } from "@/components/projects/project-form-dialog";
 import { formatCurrency, displayEmail, formatEnumLabel } from "@/lib/utils";
 import { usePermissions } from "@/lib/permissions";
-import { ROLE_LIST, ROLES, assignableRoles, canAssignRole, canDoOwnerOnly, effectivePermissions, PERMISSION_MODULES, ALL_PERMISSIONS, roleTier, type Role } from "@/lib/roles";
+import { ROLE_LIST, ROLES, assignableRoles, canAssignRole, canDoOwnerOnly, effectivePermissions, PERMISSION_MODULES, ALL_PERMISSIONS, OPTIONAL_MODULE_KEYS, roleTier, type Role } from "@/lib/roles";
 import { CompaniesManager, type CompanyRow } from "@/components/settings/companies-manager";
 import { CostCentresTab } from "@/components/settings/cost-centres-tab";
 import { PeopleTab } from "@/components/settings/people-tab";
@@ -68,6 +68,8 @@ type CompanyInfo = {
   // Books locked through this date (inclusive) — owner-only, like gstin/pan
   glLockedUntil?: string | null;
   publicListingsEnabled?: boolean;
+  // Optional modules switched off for this company — owner-only (API enforces).
+  disabledModules?: string[];
   address: string | null;
   lat: number | null;
   lng: number | null;
@@ -79,6 +81,19 @@ type CompanyInfo = {
   poApprovalThresholdManager: number | null;
   poApprovalThresholdAdmin: number | null;
   approvalAgingHours: number | null;
+};
+
+/** Plain-language "what's inside" for each switchable module (Settings → Modules). */
+const MODULE_HINTS: Record<string, string> = {
+  sales: "Unit & plot bookings, payment schedules, collections, brokers",
+  assets: "Land parcels, built units, leases & rentals",
+  hr: "Employees, attendance, payroll, daily progress reports",
+  subcontractor: "Work orders, RA bills, contractor payments",
+  vehicles: "Vehicle registry, fuel and maintenance tracking",
+  gate: "Gate passes controlling material movement in & out",
+  safety: "Hazard reports, incidents, safety inspections",
+  quality: "Quality checks, non-conformance reports, CAPA",
+  calls: "Call tracking, recordings & telephony analytics",
 };
 
 export function SettingsView({
@@ -317,6 +332,7 @@ export function SettingsView({
           upiId: companyForm.upiId?.trim() || null,
           glLockedUntil: companyForm.glLockedUntil || null,
           publicListingsEnabled: companyForm.publicListingsEnabled ?? false,
+          disabledModules: companyForm.disabledModules ?? [],
           address: companyForm.address?.trim() || null,
           lat: companyForm.lat ?? null,
           lng: companyForm.lng ?? null,
@@ -542,6 +558,40 @@ export function SettingsView({
                         </p>
                       </div>
                     </div>
+                    {canDoOwnerOnly(actorRole as Role) && (
+                      <div className="space-y-2 rounded-md border border-border px-3 py-2">
+                        <div>
+                          <Label>Modules</Label>
+                          <p className="text-[0.6875rem] text-muted-foreground">
+                            Turn off the modules this company doesn&apos;t use — they disappear from the menu for everyone, so staff only see what their work needs. Nothing is deleted; turn a module back on any time and everything is as it was.
+                          </p>
+                        </div>
+                        <div className="grid gap-1.5 sm:grid-cols-2">
+                          {PERMISSION_MODULES.filter((m) => (OPTIONAL_MODULE_KEYS as readonly string[]).includes(m.key)).map((m) => {
+                            const enabled = !(companyForm.disabledModules ?? []).includes(m.key);
+                            return (
+                              <div key={m.key} className="flex items-center gap-2.5">
+                                <input
+                                  type="checkbox"
+                                  id={`co-mod-${m.key}`}
+                                  checked={enabled}
+                                  onChange={(e) => setCompanyForm((f) => {
+                                    const cur = new Set(f.disabledModules ?? []);
+                                    if (e.target.checked) cur.delete(m.key); else cur.add(m.key);
+                                    return { ...f, disabledModules: [...cur] };
+                                  })}
+                                  className="rounded"
+                                />
+                                <div>
+                                  <Label htmlFor={`co-mod-${m.key}`} className="cursor-pointer">{m.label}</Label>
+                                  <p className="text-[0.6875rem] text-muted-foreground">{MODULE_HINTS[m.key]}</p>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                     <div className="space-y-1.5">
                       <Label hint="Pick a suggestion or use GPS — verified addresses only">Address</Label>
                       <AddressSearchField
