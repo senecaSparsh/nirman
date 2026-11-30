@@ -37,6 +37,10 @@ export const GET = apiHandler(async (_req: NextRequest) => {
       sales: sales.map((s) => {
         const totalPaid = s.payments.reduce((sum, p) => sum + (p.status === "VOID" || p.chequeStatus === "PENDING" || p.chequeStatus === "BOUNCED" ? 0 : toNum(p.amount) - toNum(p.interestAmount)), 0);
         const totalAmount = toNum(s.salePrice) + toNum(s.gstAmount);
+        // Buyer-withheld TDS u/s 194-IA is payment too (credited to the seller
+        // in Form 26AS) — every office document nets it, and the portal must
+        // agree or the buyer sees a larger due here than on their receipts.
+        const tds = toNum(s.tdsAmount);
         return {
           id: s.id,
           saleNumber: s.saleNumber,
@@ -53,8 +57,9 @@ export const GET = apiHandler(async (_req: NextRequest) => {
           gstAmount: toNum(s.gstAmount),
           totalAmount,
           totalPaid,
-          balanceDue: totalAmount - totalPaid,
-          paymentProgress: totalAmount > 0 ? Math.round((totalPaid / totalAmount) * 100) : 0,
+          tdsAmount: tds,
+          balanceDue: totalAmount - totalPaid - tds,
+          paymentProgress: totalAmount > 0 ? Math.round(((totalPaid + tds) / totalAmount) * 100) : 0,
           // Documents
           atsDocumentUrl: s.atsDocumentUrl,
           bbaDocumentUrl: s.bbaDocumentUrl,

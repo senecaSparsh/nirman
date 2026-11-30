@@ -551,3 +551,16 @@ PO lines, not supplier-invoice lines.
 - **Infra note:** dev server restart needed after schema changes (stale
   globalThis prisma client) — cost one verification cycle; restarted with
   fresh client.
+
+## 2026-11-26 (outward-face, cont.) — Customer portal money math
+
+- **Defect:** the buyer portal computed `balanceDue = price + GST − paid`
+  without netting buyer-withheld TDS u/s 194-IA, while every office
+  document (receipt, statement, sale print) nets it. A buyer who deducted
+  the 1% saw a larger due on their own portal than on the receipts the
+  office handed them — a contradiction on the surface buyers judge by.
+- **Fix:** portal API now nets `tdsAmount`, includes it in payment
+  progress, and returns it; the detail view explains "after crediting TDS
+  u/s 194-IA … (in your Form 26AS)". Portal, receipts and statements now
+  show the same number for the same sale.
+- **Verified:** web typecheck clean; office-side rules unchanged.

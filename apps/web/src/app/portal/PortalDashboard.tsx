@@ -25,6 +25,7 @@ interface PortalSale {
   totalAmount: number;
   totalPaid: number;
   balanceDue: number;
+  tdsAmount?: number;
   paymentProgress: number;
   atsDocumentUrl: string | null;
   bbaDocumentUrl: string | null;
@@ -331,6 +332,9 @@ function SaleDetailModal({ sale, companyUpiId, companyName, onClose }: { sale: P
           <div className="rounded-lg bg-slate-50 p-3">
             <p className="text-xs text-slate-500">Balance Due</p>
             <p className="font-bold text-amber-600">{fmtCurrency(sale.balanceDue)}</p>
+{(sale.tdsAmount ?? 0) > 0 && (
+            <p className="mt-0.5 text-[11px] text-slate-500">after crediting TDS u/s 194-IA of {fmtCurrency(sale.tdsAmount ?? 0)} (in your Form 26AS)</p>
+          )}
             <p className="text-xs text-slate-400">{fmtCurrency(sale.totalPaid)} paid ({sale.paymentProgress}%)</p>
           </div>
         </div>
