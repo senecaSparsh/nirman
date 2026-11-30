@@ -666,3 +666,32 @@ PO lines, not supplier-invoice lines.
 - **Flagged, not changed:** asking price displays without GST disclosure
   (ex/incl ambiguous to a buyer) — same family as the carpet-area
   question; both are data-semantics decisions for the board.
+
+## 2026-11-30 — Real-user browser walkthrough (mobile surface)
+
+- **Method:** live browser, signed in as owner on scratch DB, real clicks
+  and writes — not code reading.
+- **Black screen solved first:** Turbopack cache desync — `.next` wipe +
+  restart. Dev-environment artifact, but noted: a stalled app shows pure
+  blackness with zero error UI (gap worth a fallback).
+- **Proven working end-to-end:** sign-in, orbit home, instant stock
+  search, material detail math (locations sum, moving-avg value — all
+  consistent), Adjust Stock write (130→140 verified in UI _and_ ledger),
+  low-stock → Raise indent journey (pre-filled, project picker, success
+  screen), feedback loop (screenshot upload + row + toast, verified in
+  DB), auto-approve design confirmed intentional role-aware RBAC.
+- **Retracted during testing:** the "silent zero-submit" I first reported
+  was my own coordinate-click missing the button — pressing the real
+  control fires "Quantity must be greater than 0" correctly. Lesson
+  recorded: ref-presses, not coordinates, before claiming defects.
+- **Real defect fixed:** notifications inbox hard-capped at `take: 100`
+  with no pagination, yet labeled the slice "100 total · 100 unread"
+  while the bell showed 535 — the count copy lied and older notifications
+  were unreachable. Header now honest: "Latest 100 · N unread" with the
+  true count (verified live: matches the bell exactly). Pagination/
+  load-more remains a follow-up — items past 100 are still unreachable.
+- **Open questions parked:** hub vs stock-page valuation scopes
+  (₹171.53Cr vs ₹108.35Cr — same formula, different scope; needs scope
+  verification); "Pre-filled from last time" chip appears post-submit
+  (timing oddity); orbit bottom nodes (Vehicles/Customers) obscured by
+  the bottom nav at short viewport heights.

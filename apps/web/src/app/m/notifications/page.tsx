@@ -35,6 +35,12 @@ export default function MobileNotificationsPage() {
           },
         });
         const unreadCount = notifications.filter((n) => !n.isRead).length;
+        // The list is capped at 100 — the true unread count needs its own
+        // query or the header lies whenever a busy owner crosses the cap
+        // (the bell badge uses the real count; the inbox must agree).
+        const trueUnread = await prisma.inAppNotification.count({
+          where: { userId: user.id, isRead: false },
+        });
         const urgent = notifications.filter((n) => {
           const u = (n.metadata as { urgency?: string } | null)?.urgency;
           return !n.isRead && u === "IMMEDIATE";
@@ -77,7 +83,7 @@ export default function MobileNotificationsPage() {
                   this page; the count row is the useful content. */}
               <div>
                 <p className="text-m-caption font-semibold" style={{ color: "var(--color-ink-500)" }}>
-                  {notifications.length} total{unreadCount > 0 ? ` · ${unreadCount} unread` : ""}
+                  {notifications.length >= 100 ? `Latest ${notifications.length}` : `${notifications.length} total`}{trueUnread > 0 ? ` · ${trueUnread} unread` : ""}
                 </p>
               </div>
               {unreadCount > 0 && <MobileNotificationsMarkAll />}
