@@ -491,7 +491,13 @@ export function OrbitNavigator({
             />
           </div>
         ) : node ? (
-          <div className="flex flex-col items-center px-2 pt-4 pb-8">
+          <div className="flex flex-col items-center px-2 pt-4 pb-28">
+            {/* pb-28: the fixed bottom nav overlays the viewport's bottom ~65px
+                and bottom-arc chip labels hang below the ring — without this
+                clearance the labels (Vehicles, Customers) clip permanently
+                under the nav on a viewport-fit page. The overflow makes the
+                page scrollable, which is the shell's intended pattern:
+                content scrolls under the translucent nav. */}
             {/* ── Orbit ring (center card + circular chips) ──
                 Geometry: the ring uses the full content width. Each chip's
                 CIRCLE is anchored exactly on the ring (the label hangs above or below
