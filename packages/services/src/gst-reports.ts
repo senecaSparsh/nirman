@@ -294,6 +294,13 @@ export async function generateGstr1(
         partyState = assetSaleStateById.get(je.sourceId) ?? null;
       } else if (je.sourceType === "MATERIAL_SALE") {
         partyGstin = materialSaleGstinById.get(je.sourceId) ?? null;
+        // Counter-sale default (IGST Act s10(1)(a)): goods handed over at the
+        // seller's premises terminate delivery in the company's own state.
+        // An unregistered walk-in buyer has no GSTIN to compare — treating
+        // the sale as inter-state mis-files virtually every B2C material
+        // sale, the trader's most common transaction. Registered buyers keep
+        // GSTIN comparison; genuine interstate deliveries need capture.
+        if (!partyGstin) partyState = getStateCodeFromGstin(companyGstin);
       }
     }
 

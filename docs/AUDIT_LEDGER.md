@@ -815,3 +815,24 @@ PO lines, not supplier-invoice lines.
   correct amount + readable UPI ID fallback text, bank details from the
   earlier fix render in place. Document number series DMN-SAL-…-04 is
   traceable. Verified live.
+
+## 2026-11-30 (print verification, cont.) — B2C material sales mis-filed as IGST
+
+- **Defect:** every material sale to an unregistered buyer (no GSTIN —
+  walk-in cash customers, the trader's most common transaction) printed
+  and reported IGST. Real-world counter sales are intra-state: goods
+  handed over at the seller's premises terminate delivery in the
+  company's own state (IGST Act s10(1)(a)). No Indian building-material
+  shop charges IGST on a walk-in cash sale.
+- **Verified live before/after:** the same invoice went from "IGST ₹90"
+  to "CGST ₹45 + SGST ₹45" once the company GSTIN was present.
+- **Fix (follows Round 114's established override architecture):**
+  material-sale paths pass the company's own state code as
+  `partyStateCode` when the customer has no GSTIN — in GSTR-1/3B
+  (gst-reports.ts) and the print invoice. Registered buyers keep exact
+  GSTIN comparison; genuine interstate B2C delivery remains a capture
+  gap (minority case for building materials).
+- **Statement + sale-statement pass:** the buyer's Statement of Account
+  already agreed exactly with receipt and allotment letter
+  (₹1.81Cr paid − ₹3.62L TDS = ₹1.77Cr balance, amount-in-words to the
+  rupee). The three money documents now reconcile with each other.

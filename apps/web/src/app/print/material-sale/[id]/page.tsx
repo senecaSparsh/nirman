@@ -58,8 +58,12 @@ export default async function MaterialSaleInvoicePage({
   // Place of supply is derivable only from the buyer's GSTIN state code; an
   // unregistered buyer's delivery state is not captured today, so the line
   // appears only when it can be stated truthfully.
-  const gstSplit = splitGst(new Decimal(gstTotal), company.gstin, sale.customer.gstin);
-  const posCode = getStateCodeFromGstin(sale.customer.gstin) ?? null;
+  // Counter-sale default: an unregistered walk-in buyer takes delivery at
+  // the seller's premises — supply terminates in the company's own state
+  // (IGST Act s10(1)(a)). Without this every B2C invoice mis-printed IGST.
+  const posOverride = sale.customer.gstin ? null : getStateCodeFromGstin(company.gstin);
+  const gstSplit = splitGst(new Decimal(gstTotal), company.gstin, sale.customer.gstin, posOverride);
+  const posCode = getStateCodeFromGstin(sale.customer.gstin) ?? posOverride;
   const posState = posCode ? INDIAN_STATES.find((st) => st.code === posCode)?.name ?? null : null;
 
   return (<>
