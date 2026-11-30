@@ -145,10 +145,16 @@ export default async function AllotmentLetterPage({
         <p>Dear {sale.customer.name},</p>
         <p>
           We are pleased to inform you that {assetLabel} in {projectName} (the &quot;Property&quot;)
-          {" "}has been allotted to you pursuant to your booking and payment of the booking deposit
-          {depositAmount > 0 && <> of <strong>{formatCurrency(depositAmount)}</strong></>}
-          {" "}received on <strong>{formatDate(sale.depositDate ?? sale.saleDate)}</strong>.
-          {" "}The details of the allotment are as follows:
+          {" "}has been allotted to you pursuant to your booking
+          {depositAmount > 0 ? (
+            <>
+              {" "}and payment of the booking deposit of <strong>{formatCurrency(depositAmount)}</strong>
+              {" "}received on <strong>{formatDate(sale.depositDate ?? sale.saleDate)}</strong>
+            </>
+          ) : (
+            <> on <strong>{formatDate(sale.saleDate)}</strong></>
+          )}
+          . The details of the allotment are as follows:
         </p>
       </section>
 

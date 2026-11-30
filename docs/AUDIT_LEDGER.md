@@ -613,3 +613,22 @@ PO lines, not supplier-invoice lines.
   history at all (buyer can't see why a balance went back up). Showing
   them marked "dishonoured" is arguably better but is a layout decision,
   not a numeric defect — parked.
+
+## 2026-11-26 (outward-face, cont.) — Allotment letter
+
+- **Checked & mostly cleared:** terms are well-drafted — honestly
+  subordinate to the BBA, no title-transfer overclaim, RERA-subject
+  cancellation. Payment schedule renders with milestone/due-date
+  variants. GST lump-sum display is the known deferred Project.stateCode
+  item, not a new finding.
+- **Defect fixed:** the opening sentence unconditionally claimed
+  "payment of the booking deposit received on <date>" even when no
+  deposit exists (only the amount was conditional, not the claim) — a
+  false statement on a legal document. Now the whole deposit clause is
+  conditional; no-deposit allotments say "pursuant to your booking on
+  <sale date>".
+- **Flagged question (not changed):** the area row is labeled "Super
+  Built-up Area" — pre-RERA terminology. RERA sale documents must
+  disclose carpet area, and the unit `area` field's semantics are
+  undefined. Needs a product decision (capture carpet vs built-up
+  distinctly) — belongs beside the stateCode decision on the board.
