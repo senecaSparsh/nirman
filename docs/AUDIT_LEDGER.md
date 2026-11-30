@@ -836,3 +836,21 @@ PO lines, not supplier-invoice lines.
   already agreed exactly with receipt and allotment letter
   (₹1.81Cr paid − ₹3.62L TDS = ₹1.77Cr balance, amount-in-words to the
   rupee). The three money documents now reconcile with each other.
+
+## Training-video pass (2026-11-30, continued)
+
+Recording infrastructure: `scripts/record-training.mjs` — Playwright video capture
+of role-based workflows (real phone+password login, click-pulse overlay, mp4
+transcode for phone playback). Output: `~/Downloads/nirman-training-videos/`
+with a README index mapping each video to role/workflow/platform.
+
+Desktop-first-pass evidence (the previously untested surface):
+
+- Desktop owner briefing renders rich and correct — cash position, receivables,
+  payables, project profitability with per-project margins. No layout breakage.
+- Auth surface verified honestly strict: failed logins count down toward lockout
+  with clear copy ("4 attempts remaining before lockout"). Positive verification.
+- `/procurement/purchase-orders` is not a route — the PO desk lives at
+  `/purchase-orders`. (Recorder defect, not a product defect; corrected.)
+- Mobile `/m/sales` serves in ~1s under warm compile — two earlier 45s goto
+  timeouts were transient dev-compile pressure, not a product performance defect.
