@@ -237,7 +237,7 @@ function StageNode({
             color: empty ? "var(--color-ink-400)" : "var(--color-paper)",
           }}
         >
-          {stage.count > 99 ? "99" : stage.count}
+          {stage.count > 99 ? "99+" : stage.count}
         </span>
       </span>
       <span

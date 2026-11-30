@@ -592,7 +592,7 @@ export function OrbitNavigator({
                                   : "var(--color-paper)",
                               }}
                             >
-                              {chip.count > 99 ? "99" : chip.count}
+                              {chip.count > 99 ? "99+" : chip.count}
                             </span>
                           </div>
                         </div>
