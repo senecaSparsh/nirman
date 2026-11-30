@@ -74,7 +74,7 @@ export function MobileSalesCollection({
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"OUTSTANDING" | "SETTLED" | "ALL">("OUTSTANDING");
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [sendingReminders, setSendingReminders] = useState(false);
+  const [reminderPhase, setReminderPhase] = useState<"idle" | "previewing" | "sending">("idle");
   const [confirm, confirmDialog] = useConfirm();
 
   const filtered = useMemo(() => {
@@ -159,9 +159,9 @@ export function MobileSalesCollection({
         {canManage && stats.outstandingCount > 0 && (
           <button
             type="button"
-            disabled={sendingReminders}
+            disabled={reminderPhase !== "idle"}
             onClick={async () => {
-              setSendingReminders(true);
+              setReminderPhase("previewing");
               try {
                 // Preview first — one tap must not fire real customer
                 // messages blindly. Mirrors the desktop flow: show who and
@@ -201,6 +201,7 @@ export function MobileSalesCollection({
                 });
                 if (!ok) return;
 
+                setReminderPhase("sending");
                 const res = await fetch("/api/sales/send-reminders", { method: "POST" });
                 const data = await res.json().catch(() => ({}));
                 if (!res.ok) throw new Error(data.error ?? "Failed to send reminders");
@@ -210,14 +211,14 @@ export function MobileSalesCollection({
               } catch (err) {
                 toast.error(err instanceof Error ? err.message : "Failed to send reminders");
               } finally {
-                setSendingReminders(false);
+                setReminderPhase("idle");
               }
             }}
             className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-md border py-1.5 text-m-caption font-bold disabled:opacity-50"
             style={{ borderColor: "var(--color-line)", color: "var(--color-signal-dark)", backgroundColor: "var(--color-paper)" }}
           >
-            {sendingReminders ? <Loader2 className="size-3.5 animate-spin" /> : <Bell className="size-3.5" />}
-            {sendingReminders ? "Sending…" : "Send payment reminders"}
+            {reminderPhase !== "idle" ? <Loader2 className="size-3.5 animate-spin" /> : <Bell className="size-3.5" />}
+            {reminderPhase === "previewing" ? "Loading preview…" : reminderPhase === "sending" ? "Sending…" : "Send payment reminders"}
           </button>
         )}
       </div>
