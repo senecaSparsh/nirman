@@ -578,3 +578,23 @@ PO lines, not supplier-invoice lines.
   type labels ("installment payment", …), recipient phrasing, and
   "Please ignore if already paid" — the line that prevents angry replies
   when a payment is already in transit.
+
+## 2026-11-26 (outward-face, cont.) — "How much has this customer paid" — one rule everywhere
+
+- **Defect (the worst kind):** three different answers to the most
+  important number in the business. The canonical sale-dues library
+  counted a BOUNCED cheque as paid (only VOID excluded) — the office
+  under-chased real money. The printed receipt excluded VOID+BOUNCED.
+  The buyer portal excluded VOID+BOUNCED+PENDING. Same sale, three
+  numbers, depending where you looked.
+- **Unified rule (standard Indian office practice):** VOID never counts;
+  BOUNCED never counts (money never arrived — buyer still owes); PENDING
+  counts (instrument in hand — receipts are issued on receipt and the
+  buyer reasonably considers it paid; chase resumes only if it bounces).
+  Applied to sale-dues.ts (canonical), the portal, and verified the
+  receipt already matched.
+- **Receipt disclosure:** a pending-cheque receipt now prints "subject to
+  realisation" — the standard caveat on a legal acknowledgment — and a
+  bounced one prints "(cheque dishonoured)".
+- **Regression tests:** 3 new cases (bounced never counts, pending counts,
+  dues stay high when the only payment bounced) — 17/17 green.

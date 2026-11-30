@@ -110,3 +110,27 @@ describe("isSaleInstallmentOverdue", () => {
     expect(isSaleInstallmentOverdue({ status: "PENDING", dueDate: "2026-11-20T00:00:00.000Z" }, null)).toBe(false);
   });
 });
+
+describe("principalCollected — cheque lifecycle", () => {
+  it("never counts a bounced cheque — the money never arrived", () => {
+    expect(
+      principalCollected([
+        { amount: 100000, status: "ACTIVE", chequeStatus: "CLEARED" },
+        { amount: 50000, status: "ACTIVE", chequeStatus: "BOUNCED" },
+      ]),
+    ).toBe(100000);
+  });
+
+  it("counts a pending cheque — instrument in hand, same as the printed receipt", () => {
+    expect(principalCollected([{ amount: 50000, status: "ACTIVE", chequeStatus: "PENDING" }])).toBe(50000);
+  });
+
+  it("saleDues stays high when the only payment bounced", () => {
+    const dues = saleDues({
+      salePrice: 1000000,
+      gstAmount: 50000,
+      payments: [{ amount: 500000, status: "ACTIVE", chequeStatus: "BOUNCED" }],
+    });
+    expect(dues).toBe(1050000);
+  });
+});

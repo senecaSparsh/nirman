@@ -35,7 +35,7 @@ export const GET = apiHandler(async (_req: NextRequest) => {
       companyUpiId: company?.upiId ?? null,
       companyName: company?.name ?? customer.companyName,
       sales: sales.map((s) => {
-        const totalPaid = s.payments.reduce((sum, p) => sum + (p.status === "VOID" || p.chequeStatus === "PENDING" || p.chequeStatus === "BOUNCED" ? 0 : toNum(p.amount) - toNum(p.interestAmount)), 0);
+        const totalPaid = s.payments.reduce((sum, p) => sum + (p.status === "VOID" || p.chequeStatus === "BOUNCED" ? 0 : toNum(p.amount) - toNum(p.interestAmount)), 0);
         const totalAmount = toNum(s.salePrice) + toNum(s.gstAmount);
         // Buyer-withheld TDS u/s 194-IA is payment too (credited to the seller
         // in Form 26AS) — every office document nets it, and the portal must

@@ -194,7 +194,15 @@ export default async function PaymentReceiptPage({
       <div className="mt-3 grid grid-cols-2 gap-4 text-sm">
         <div>
           <div className="text-xs font-semibold uppercase text-gray-500">Payment Mode</div>
-          <div className="font-medium">{payment.mode.replace(/_/g, " ")}</div>
+          <div className="font-medium">
+            {payment.mode.replace(/_/g, " ")}
+            {payment.mode === "CHEQUE" && payment.chequeStatus === "PENDING" && (
+              <span className="ml-1 text-xs font-normal text-amber-700">(subject to realisation)</span>
+            )}
+            {payment.mode === "CHEQUE" && payment.chequeStatus === "BOUNCED" && (
+              <span className="ml-1 text-xs font-semibold text-red-700">(cheque dishonoured)</span>
+            )}
+          </div>
         </div>
         <div>
           <div className="text-xs font-semibold uppercase text-gray-500">Instrument / Reference</div>

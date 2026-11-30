@@ -26,6 +26,7 @@ export type SalePaymentLike = {
   amount: number | string | { toString(): string };
   interestAmount?: number | string | { toString(): string } | null;
   status?: string | null;
+  chequeStatus?: string | null;
 };
 
 export type SaleDueLike = {
@@ -52,11 +53,17 @@ export function saleContractValue(sale: SaleDueLike): number {
   return n(sale.salePrice) + n(sale.gstAmount);
 }
 
-/** Principal received — VOID payments ignored, late interest stripped out. */
+/**
+ * Principal received — VOID payments ignored, bounced cheques never counted
+ * (the money never arrived — the buyer still owes it), late interest stripped
+ * out. PENDING cheques DO count: the instrument is in hand and offices issue
+ * the receipt on receipt, chasing only if it bounces — the same rule the
+ * printed receipt and the buyer portal use, so every screen agrees.
+ */
 export function principalCollected(payments: SalePaymentLike[] | undefined): number {
   if (!payments) return 0;
   return payments.reduce((sum, p) => {
-    if (p.status === "VOID") return sum;
+    if (p.status === "VOID" || p.chequeStatus === "BOUNCED") return sum;
     return sum + n(p.amount) - n(p.interestAmount);
   }, 0);
 }
