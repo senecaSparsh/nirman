@@ -23,7 +23,7 @@ import { withSerializableTransaction } from "./transaction";
 import { emitNotificationEvent, NotificationEventType } from "./notification-event-bus";
 import { autoSyncEntryToTally } from "./auto-sync";
 import { requiresSaleAgreement, advanceCapApplies, RERA_PRE_AGREEMENT_CAP, sumAcceptedSalePrincipalPayments } from "./sale-policy";
-import { computeLateInterest } from "./collections";
+import { computeLateInterest, inr } from "./collections";
 
 /**
  * Principal realised on the sale — cleared, non-void payments minus their
@@ -1013,7 +1013,7 @@ export async function recordDeposit(input: RecordDepositInput) {
       const cap = salePrice.mul(RERA_PRE_AGREEMENT_CAP);
       if (cumulativeAccepted.gt(cap)) {
         throw new ServiceError(
-          `RERA Section 13 — pre-agreement collections are capped at 10% of the sale price (cap ${cap.toFixed(2)}, would reach ${cumulativeAccepted.toFixed(2)}). Record the registered ATS/BBA number and date, and attach the agreement, before collecting more.`,
+          `RERA Section 13 — pre-agreement collections are capped at 10% of the sale price (cap ${inr(cap)}, this payment would take collections to ${inr(cumulativeAccepted)}). Record the registered ATS/BBA number and date, and attach the agreement, before collecting more.`,
         );
       }
     }

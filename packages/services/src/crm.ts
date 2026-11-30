@@ -4,7 +4,7 @@ import { logAction } from "./audit";
 import { postPaymentReceived, postDepositReceived, postLateInterestReceived, postBadDebtWriteOff } from "./gl-posting";
 import { sendNotification } from "./notifications";
 import { ServiceError } from "./errors";
-import { computeLateInterest } from "./collections";
+import { computeLateInterest, inr } from "./collections";
 import { advanceCapApplies, RERA_PRE_AGREEMENT_CAP, sumAcceptedSalePrincipalPayments } from "./sale-policy";
 import { createSalePaymentSchedule, markAssetStatus, syncPaymentScheduleFromPayments, type PaymentScheduleItemInput } from "./sale";
 import { withSerializableTransaction } from "./transaction";
@@ -633,7 +633,7 @@ export async function recordSchedulePayment(
       const cap = new Decimal(sale.salePrice).mul(RERA_PRE_AGREEMENT_CAP);
       if (cumulativePrincipal.gt(cap)) {
         throw new ServiceError(
-          `RERA Section 13 — pre-agreement collections are capped at 10% of the sale price (cap ${cap.toFixed(2)}, would reach ${cumulativePrincipal.toFixed(2)}). Record the registered ATS/BBA number and date, and attach the agreement, before collecting more.`,
+          `RERA Section 13 — pre-agreement collections are capped at 10% of the sale price (cap ${inr(cap)}, this payment would take collections to ${inr(cumulativePrincipal)}). Record the registered ATS/BBA number and date, and attach the agreement, before collecting more.`,
           409,
         );
       }

@@ -47,7 +47,7 @@ export function computeLateInterest(input: {
   };
 }
 
-function inr(v: Decimal | string) {
+export function inr(v: Decimal | string) {
   return `₹${new Decimal(v.toString()).toNumber().toLocaleString("en-IN")}`;
 }
 

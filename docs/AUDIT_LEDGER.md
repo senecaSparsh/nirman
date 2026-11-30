@@ -731,3 +731,21 @@ PO lines, not supplier-invoice lines.
 - **Verified live:** dialog rendered "Send 5 customer reminders? · 5 rent
   reminders — ₹1.99L overdue (Manoj Naidu, Rohit Reddy, Ajay Shah, Amit
   Rao, Prakash Kulkarni)" with Cancel/Send; Cancel fired nothing.
+
+## 2026-11-30 (walkthrough, cont.) — RERA cap error copy
+
+- **Found by exercising the collection flow:** recording a payment on a
+  sale whose collections already exceed the RERA Section 13 10% cap
+  (no registered ATS/BBA) is correctly rejected server-side — the legal
+  control works. But the rejection read "cap 5200000.00, would reach
+  10500000.00" — raw database numbers a collections agent can't parse.
+- **Fix:** both copies (sale.ts, crm.ts) now use the shared `inr()`
+  Indian-grouping formatter — "cap ₹52,00,000, this payment would take
+  collections to ₹1,05,00,000". `inr()` exported from collections.ts.
+- **Verified live:** toast in browser renders the formatted copy.
+  1938/1938 service tests pass.
+- **Behavior verified correct along the way:** overpayment rejected
+  ("Amount exceeds balance of ₹4.16Cr"), zero rejected ("Enter a valid
+  amount"), amount field pre-fills the full balance for fast settlement
+  entry, and rejection errors reach the user as toasts — no silent
+  failures in the money path.
