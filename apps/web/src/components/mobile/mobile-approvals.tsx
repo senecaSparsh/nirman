@@ -74,7 +74,7 @@ export async function MobileApprovals() {
       ? prisma.purchaseOrder.findMany({
           where: { companyId: company.id, status: "DRAFT", createdById: hideSelfPo ? { not: userId } : undefined, ...await scopeWhere("PurchaseOrder") },
           orderBy: { createdAt: "desc" },
-          take: 20,
+          take: 100,
           include: {
             supplier: { select: { name: true } },
             lines: {
@@ -93,7 +93,7 @@ export async function MobileApprovals() {
       ? prisma.materialRequisition.findMany({
           where: { project: { companyId: company.id }, status: "SUBMITTED", requestedById: hideSelfWaiver ? { not: userId } : undefined, ...await scopeWhere("MaterialRequisition") },
           orderBy: { createdAt: "desc" },
-          take: 20,
+          take: 100,
           include: {
             project: { select: { name: true } },
             lines: {
@@ -111,7 +111,7 @@ export async function MobileApprovals() {
       ? prisma.gatePass.findMany({
           where: { companyId: company.id, status: "PENDING", createdById: hideSelf ? { not: userId } : undefined, ...await scopeWhere("GatePass") },
           orderBy: { createdAt: "desc" },
-          take: 20,
+          take: 100,
           include: {
             lines: { select: { qty: true, materialName: true, materialCode: true, unit: true, description: true } },
             location: { select: { name: true } },
@@ -123,7 +123,7 @@ export async function MobileApprovals() {
       ? prisma.dailyProgressReport.findMany({
           where: { companyId: company.id, approvalStatus: { in: dprApprovalStatuses }, submittedById: hideSelfWaiver ? { not: userId } : undefined, ...await scopeWhere("DailyProgressReport") },
           orderBy: { createdAt: "desc" },
-          take: 20,
+          take: 100,
           include: {
             project: { select: { name: true } },
             submittedBy: { select: { name: true } },
@@ -140,7 +140,7 @@ export async function MobileApprovals() {
       ? prisma.expense.findMany({
           where: { companyId: company.id, status: "PENDING", submittedById: hideSelfWaiver ? { not: userId } : undefined, ...await scopeWhere("Expense") },
           orderBy: { createdAt: "desc" },
-          take: 20,
+          take: 100,
           include: {
             project: { select: { name: true } },
             createdBy: { select: { name: true } },
@@ -151,7 +151,7 @@ export async function MobileApprovals() {
       ? prisma.raBill.findMany({
           where: { companyId: company.id, status: "SUBMITTED", createdById: hideSelfWaiver ? { not: userId } : undefined, submittedById: hideSelfWaiver ? { not: userId } : undefined, ...await scopeWhere("RaBill") },
           orderBy: { createdAt: "desc" },
-          take: 20,
+          take: 100,
           include: {
             project: { select: { name: true } },
             workOrder: { select: { workOrderNumber: true } },
@@ -166,7 +166,7 @@ export async function MobileApprovals() {
       ? prisma.expenseClaim.findMany({
           where: { companyId: company.id, status: "SUBMITTED", claimantId: hideSelfWaiver ? { not: userId } : undefined, ...await scopeWhere("ExpenseClaim", {}) },
           orderBy: { createdAt: "desc" },
-          take: 20,
+          take: 100,
           include: {
             claimant: { select: { name: true } },
             project: { select: { name: true } },
@@ -186,7 +186,7 @@ export async function MobileApprovals() {
       ? prisma.leaveRequest.findMany({
           where: { companyId: company.id, status: "PENDING", ...await scopeWhere("LeaveRequest") },
           orderBy: { createdAt: "desc" },
-          take: 20,
+          take: 100,
           include: { employee: { select: { name: true } } },
         })
       : [],
@@ -196,7 +196,7 @@ export async function MobileApprovals() {
       ? prisma.employeeAdvance.findMany({
           where: { companyId: company.id, status: "REQUESTED", ...await scopeWhere("EmployeeAdvance") },
           orderBy: { createdAt: "desc" },
-          take: 20,
+          take: 100,
           include: { employee: { select: { name: true } } },
         })
       : [],
@@ -204,7 +204,7 @@ export async function MobileApprovals() {
       ? prisma.attendanceCorrectionRequest.findMany({
           where: { companyId: company.id, status: "REQUESTED", ...await scopeWhere("AttendanceCorrectionRequest") },
           orderBy: { createdAt: "desc" },
-          take: 20,
+          take: 100,
           include: { employee: { select: { name: true } } },
         })
       : [],
@@ -219,7 +219,7 @@ export async function MobileApprovals() {
             employee: { deletedAt: null, userId: hideSelf ? { not: userId } : undefined, ...await scopeWhere("Employee") },
           },
           orderBy: { date: "desc" },
-          take: 20,
+          take: 100,
           include: { employee: { select: { name: true } } },
         })
       : [],
