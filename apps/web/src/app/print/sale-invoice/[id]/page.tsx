@@ -61,7 +61,11 @@ export default async function SaleInvoicePage({
   const total = salePrice + gstAmount;
   const words = amountInWords(total);
   const totalPaid = sale.payments.reduce((s, p) => s + (p.status !== "VOID" && p.chequeStatus !== "BOUNCED" ? toNum(p.amount) - toNum(p.interestAmount) : 0), 0);
-  const balanceDue = total - totalPaid;
+  // Canonical dues rule (sale-dues.ts): buyer TDS u/s 194-IA is netted — the
+  // buyer never owes it in cash, it settles through Form 26AS. The payment
+  // receipt for the same sale applies this; both documents must agree.
+  const tdsWithheld = toNum(sale.tdsAmount);
+  const balanceDue = total - tdsWithheld - totalPaid;
 
   const assetLabel = sale.assetType === "LAND"
     ? `Plot ${landParcel?.number ?? "—"}`
@@ -209,20 +213,35 @@ export default async function SaleInvoicePage({
               </tr>
             </thead>
             <tbody>
-              {sale.payments.map((p) => (
+              {sale.payments.map((p) => {
+                const voided = p.status === "VOID";
+                const bounced = p.chequeStatus === "BOUNCED";
+                return (
                 <tr key={p.id} className="border-b border-gray-200">
                   <td className="border-r border-gray-300 px-2 py-1">{formatDate(p.paymentDate)}</td>
                   <td className="border-r border-gray-300 px-2 py-1">{p.mode.replace(/_/g, " ")}</td>
-                  <td className="border-r border-gray-300 px-2 py-1 text-gray-600">{p.reference ?? "—"}</td>
-                  <td className="px-2 py-1 text-right tnum">{formatCurrency(toNum(p.amount))}</td>
+                  <td className="border-r border-gray-300 px-2 py-1 text-gray-600">
+                    {p.reference ?? "—"}
+                    {voided ? <span className="ml-1 text-red-600">(cancelled — not counted)</span> : null}
+                    {!voided && bounced ? <span className="ml-1 text-red-600">(cheque dishonoured — not counted)</span> : null}
+                    {!voided && !bounced && p.chequeStatus === "PENDING" ? <span className="ml-1 text-gray-500">(subject to realisation)</span> : null}
+                  </td>
+                  <td className={`px-2 py-1 text-right tnum ${voided || bounced ? "text-gray-400 line-through" : ""}`}>{formatCurrency(toNum(p.amount))}</td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
             <tfoot>
               <tr className="border-t border-gray-400">
                 <td colSpan={3} className="px-2 py-1.5 text-right font-semibold">Total Paid:</td>
                 <td className="px-2 py-1.5 text-right font-bold tnum">{formatCurrency(totalPaid)}</td>
               </tr>
+              {tdsWithheld > 0 && (
+              <tr>
+                <td colSpan={3} className="px-2 py-1.5 text-right font-semibold">Less: TDS u/s 194-IA deducted by buyer (credit in Form 26AS):</td>
+                <td className="px-2 py-1.5 text-right tnum text-gray-600">-{formatCurrency(tdsWithheld)}</td>
+              </tr>
+              )}
               <tr>
                 <td colSpan={3} className="px-2 py-1.5 text-right font-semibold">Balance Due:</td>
                 <td className="px-2 py-1.5 text-right font-bold tnum text-red-600">{formatCurrency(balanceDue)}</td>
@@ -317,12 +336,10 @@ export default async function SaleInvoicePage({
         )}
       </div>
 
-      {sale.notes && (
-        <div className="mt-2 text-sm">
-          <span className="font-semibold">Notes: </span>
-          <span>{sale.notes}</span>
-        </div>
-      )}
+      {/* sale.notes deliberately not printed — it is the office's internal
+          annotation (no other customer document prints it either). Printing
+          freeform internal notes on a buyer's allotment letter risks leaking
+          remarks never meant for the customer. */}
 
       {/* Signature blocks */}
       <div className="mt-10 grid grid-cols-2 gap-12 text-center text-sm">

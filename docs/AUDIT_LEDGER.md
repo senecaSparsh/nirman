@@ -774,3 +774,26 @@ PO lines, not supplier-invoice lines.
   unsupported or gainless.
 - **Design credit where due:** the photo-uploader already had offline
   IDB queueing with reconnect retry — only compression was missing.
+
+## 2026-11-30 (print visual verification) — Allotment letter contradicted the receipt
+
+- **First-ever visual print verification** (all prior proof was
+  string-level). Rendered a real ₹1.81Cr payment receipt: layout,
+  TDS disclosure, progress bar, amount-in-words all correct.
+- **Defect found by holding two documents side by side:** the allotment
+  letter (`/print/sale-invoice`) showed Balance Due **₹1.81Cr** while the
+  payment receipt for the SAME sale showed **₹1.77Cr** — the letter
+  never netted buyer TDS (₹3.62L). Exactly the cross-document money
+  contradiction this audit exists to eliminate.
+- **Also fixed on the same document:** voided/bounced payments printed
+  as bare rows indistinguishable from real money — now struck through
+  and annotated "cancelled/dishonoured — not counted", pending cheques
+  marked "subject to realisation". And `sale.notes` (internal office
+  annotation, printed on no other customer document) no longer leaks
+  onto the buyer's letter — seed text "Mega bulk sale 7" was visibly
+  rendering on the printed document.
+- **Verified live:** document now reads Total Paid ₹1.81Cr · Less TDS
+  −₹3.62L · Balance Due ₹1.77Cr — exact agreement with the receipt.
+- **Verified correct along the way:** receipt cross-company isolation
+  (a Nirman Realty receipt correctly 404s in the My Company session),
+  unit price math (2,197 sqft @ ₹16.5K = ₹3.62Cr), amount-in-words.
