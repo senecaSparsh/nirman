@@ -714,3 +714,20 @@ PO lines, not supplier-invoice lines.
   mismatch suspicion — the empty /api/approvals response was a
   bypass-vs-real-session artifact; through a real session the API agrees
   with the briefing exactly (28 PO, 8 indents).
+
+## 2026-11-30 (walkthrough, cont.) — Mobile payment reminders fired without confirmation
+
+- **Defect (found by clicking it):** the mobile collections "Send payment
+  reminders" button POSTed directly to `/api/sales/send-reminders` — one
+  tap fired real customer-facing WhatsApp/Email messages with no preview,
+  no confirmation, no undo. The desktop surfaces were fixed to
+  preview-and-confirm earlier; the mobile surface was missed. Pressing it
+  during the audit sent 5 rent reminders instantly (dev stub — no real
+  customers reached).
+- **Fix:** mobile now mirrors the desktop flow exactly — GET preview →
+  confirm dialog with real customer names, amounts, and explicit "Real
+  WhatsApp/Email messages go out" warning → POST only on confirmation.
+  Also handles the nothing-to-remind case.
+- **Verified live:** dialog rendered "Send 5 customer reminders? · 5 rent
+  reminders — ₹1.99L overdue (Manoj Naidu, Rohit Reddy, Ajay Shah, Amit
+  Rao, Prakash Kulkarni)" with Cancel/Send; Cancel fired nothing.

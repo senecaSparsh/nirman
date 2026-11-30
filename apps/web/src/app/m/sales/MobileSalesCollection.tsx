@@ -8,6 +8,7 @@ import {
   IndianRupee, Loader2, Phone, ArrowRight, ChevronDown,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useConfirm } from "@/lib/use-confirm";
 import { formatCurrencyCompact, formatDate, formatEnumLabel } from "@/lib/utils";
 import {
   MobileSearchHeader,
@@ -74,6 +75,7 @@ export function MobileSalesCollection({
   const [filter, setFilter] = useState<"OUTSTANDING" | "SETTLED" | "ALL">("OUTSTANDING");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [sendingReminders, setSendingReminders] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
 
   const filtered = useMemo(() => {
     let result = items;
@@ -161,6 +163,44 @@ export function MobileSalesCollection({
             onClick={async () => {
               setSendingReminders(true);
               try {
+                // Preview first — one tap must not fire real customer
+                // messages blindly. Mirrors the desktop flow: show who and
+                // how much, confirm, then send.
+                const previewRes = await fetch("/api/sales/send-reminders");
+                const preview = await previewRes.json().catch(() => ({}));
+                if (!previewRes.ok) throw new Error(preview.error ?? "Failed to load reminder preview");
+                const rent = preview.rentReminders;
+                const sale = preview.saleReminders;
+                const total = (rent?.count ?? 0) + (sale?.count ?? 0);
+                if (total === 0) {
+                  toast.info("Nothing to remind right now", {
+                    description: "No overdue rent or due instalments are waiting on a reminder.",
+                  });
+                  return;
+                }
+                const ok = await confirm({
+                  title: `Send ${total} customer reminder${total === 1 ? "" : "s"}?`,
+                  description: (
+                    <span className="block space-y-2">
+                      <span className="block">Real WhatsApp/Email messages go out to customers:</span>
+                      {(rent?.count ?? 0) > 0 && (
+                        <span className="block">
+                          • <strong>{rent.count} rent reminder{rent.count === 1 ? "" : "s"}</strong> — {formatCurrencyCompact(rent.totalAmount)} overdue
+                          {rent.sample.length > 0 && ` (${rent.sample.map((x: { tenantName: string }) => x.tenantName).join(", ")}${rent.count > rent.sample.length ? ", …" : ""})`}
+                        </span>
+                      )}
+                      {(sale?.count ?? 0) > 0 && (
+                        <span className="block">
+                          • <strong>{sale.count} instalment reminder{sale.count === 1 ? "" : "s"}</strong> — {formatCurrencyCompact(sale.totalAmount)} due
+                          {sale.sample.length > 0 && ` (${sale.sample.map((x: { customerName: string }) => x.customerName).join(", ")}${sale.count > sale.sample.length ? ", …" : ""})`}
+                        </span>
+                      )}
+                    </span>
+                  ),
+                  confirmLabel: `Send ${total}`,
+                });
+                if (!ok) return;
+
                 const res = await fetch("/api/sales/send-reminders", { method: "POST" });
                 const data = await res.json().catch(() => ({}));
                 if (!res.ok) throw new Error(data.error ?? "Failed to send reminders");
@@ -258,6 +298,7 @@ export function MobileSalesCollection({
             : "Try a different search or filter"}
         />
       )}
+      {confirmDialog}
     </div>
   );
 }
