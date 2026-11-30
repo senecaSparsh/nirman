@@ -862,3 +862,31 @@ desk is /sales (guessed nested paths 404 — recorder defects, since corrected).
 Note: demo-reset passwords carry mustChangePassword, so freshly-reset personas
 land on /change-password on first login — visible in recordings only if the
 reset is recent; harmless in demo data.
+
+## Orbit-nav collision — measured, fix deferred for proper iteration
+
+Confirmed with Playwright measurement (390×844 viewport): the mobile home
+document is exactly viewport-fit (`scrollHeight === clientHeight`, not
+scrollable), so the bottom-arc chips (Vehicles, Customers) have their labels
+permanently clipped under the fixed bottom nav chrome — no scroll reveals
+them. The label system already has above/below + row-stepping collision
+avoidance (`layoutOrbitLabels`); what's missing is chrome-clearance in the
+ring geometry. Correct fix direction: bottom-inset the ring container by the
+nav height (and let the page scroll if needed) or reduce RING_RY / raise
+CENTER_Y — needs visual iteration, not a blind tweak. Secondary observation:
+count badges cap at 99 with no "+" indicator ("99" reads as exact).
+
+## Notification noise — investigated, honestly not a defect
+
+7,461 in-app notifications / 26 users in scratch DB looks alarming but is a
+test-activity artifact. The infrastructure is well-designed: creator exclusion
+(`excludeIds`), role-based audience resolution, explicit recipient overrides,
+dedupe windows for re-firing conditions, user preferences model, surface-aware
+links. Gate-pass lifecycle dominates volume (58%) by design — material leaving
+site is the highest-theft-risk event in construction.
+
+## Ramesh Guard phone gap — seed artifact, not a validation defect
+
+Employee account creation (`employee-account.ts`) is phone-centric with
+normalized-phone enforcement and conflict checks. The seed user lacks a phone
+because seed scripts bypass the real flow. No product gap.

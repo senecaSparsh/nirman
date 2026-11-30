@@ -206,6 +206,164 @@ const scenarios = {
     await finish(context, page, dir, "desktop-procurement-pos");
   },
 
+
+  "mobile-site-dpr": async (browser) => {
+    await prepPassword(browser, "site");
+    const { context, page, dir } = await newRecording(browser, "mobile-site-dpr", MOBILE);
+    await loginAs(page, "site");
+    await goto(page, "/m/site/dpr");
+    await waitContent(page, /progress|dpr|report|work/i);
+    await beat(2000);
+    await page.mouse.wheel(0, 380);
+    await beat(1800);
+    await finish(context, page, dir, "mobile-site-dpr");
+  },
+
+  "mobile-stock-check": async (browser) => {
+    await prepPassword(browser, "site");
+    const { context, page, dir } = await newRecording(browser, "mobile-stock-check", MOBILE);
+    await loginAs(page, "site");
+    await goto(page, "/m/stock");
+    await waitContent(page, /stock|cement|steel|aggregate/i);
+    await beat(1800);
+    const search = page.getByRole("textbox", { name: /search/i }).first();
+    if (await search.count()) { await search.click(); await search.pressSequentially("cement", { delay: 70 }); await beat(1600); }
+    const item = page.getByText(/cement/i).first();
+    if (await item.count()) { await item.click().catch(() => {}); await beat(1800); }
+    await finish(context, page, dir, "mobile-stock-check");
+  },
+
+  "mobile-sales-reminders": async (browser) => {
+    await prepPassword(browser, "sales");
+    const { context, page, dir } = await newRecording(browser, "mobile-sales-reminders", MOBILE);
+    await loginAs(page, "sales");
+    await goto(page, "/m/sales?tab=collections");
+    await waitContent(page, /SAL-|outstanding|collection/i);
+    await beat(1600);
+    const btn = page.getByRole("button", { name: /reminder/i }).first();
+    if (await btn.count()) {
+      await btn.click();
+      await beat(2400);
+      // the preview dialog is the star — names, amounts, the real-send warning
+      const cancel = page.getByRole("button", { name: /cancel|not now|close/i }).first();
+      await beat(1600);
+      if (await cancel.count()) await cancel.click();
+    }
+    await beat(1400);
+    await finish(context, page, dir, "mobile-sales-reminders");
+  },
+
+  "mobile-attendance": async (browser) => {
+    await prepPassword(browser, "site");
+    const { context, page, dir } = await newRecording(browser, "mobile-attendance", MOBILE);
+    await loginAs(page, "site");
+    await goto(page, "/m/site/attendance");
+    await waitContent(page, /attendance|check|present|crew/i);
+    await beat(2000);
+    await page.mouse.wheel(0, 350);
+    await beat(1600);
+    await finish(context, page, dir, "mobile-attendance");
+  },
+
+  "desktop-inventory-stock": async (browser) => {
+    await prepPassword(browser, "procurement");
+    const { context, page, dir } = await newRecording(browser, "desktop-inventory-stock", DESKTOP);
+    await loginAs(page, "procurement");
+    await goto(page, "/inventory");
+    // the nav itself contains the word "Stock" — wait for body-only signals
+    await waitContent(page, /valuation|total value|across projects|warehouse/i, 30000);
+    await beat(2400);
+    await goto(page, "/stock");
+    await waitContent(page, /cement|steel|aggregate|bags|cft|kg|nos/i, 30000);
+    await beat(2400);
+    const row = page.locator("tr, [role='row']").filter({ hasText: /cement|aggregate|steel/i }).first();
+    if (await row.count()) { await row.click().catch(() => {}); await beat(2000); }
+    await finish(context, page, dir, "desktop-inventory-stock");
+  },
+
+  "desktop-material-sales": async (browser) => {
+    await prepPassword(browser, "sales");
+    const { context, page, dir } = await newRecording(browser, "desktop-material-sales", DESKTOP);
+    await loginAs(page, "sales");
+    await goto(page, "/material-sales");
+    await waitContent(page, /material|sale|counter|customer/i);
+    await beat(2000);
+    const row = page.locator("tr, [role='row']").filter({ hasText: /MS-|INV/i }).first();
+    if (await row.count()) { await row.click().catch(() => {}); await beat(2000); }
+    await finish(context, page, dir, "desktop-material-sales");
+  },
+
+  "desktop-dprs-review": async (browser) => {
+    await prepPassword(browser, "owner");
+    const { context, page, dir } = await newRecording(browser, "desktop-dprs-review", DESKTOP);
+    await loginAs(page, "owner");
+    await goto(page, "/dprs");
+    await waitContent(page, /progress|dpr|report|submitted/i);
+    await beat(2000);
+    const row = page.locator("tr, [role='row'], button").filter({ hasText: /DPR|progress/i }).first();
+    if (await row.count()) { await row.click().catch(() => {}); await beat(1800); }
+    await finish(context, page, dir, "desktop-dprs-review");
+  },
+
+  "desktop-hr-overview": async (browser) => {
+    await prepPassword(browser, "owner");
+    const { context, page, dir } = await newRecording(browser, "desktop-hr-overview", DESKTOP);
+    await loginAs(page, "owner");
+    await goto(page, "/hr");
+    await waitContent(page, /employee|attendance|payroll|leave/i);
+    await beat(2000);
+    await page.mouse.wheel(0, 400);
+    await beat(1600);
+    await finish(context, page, dir, "desktop-hr-overview");
+  },
+
+  "desktop-customers": async (browser) => {
+    await prepPassword(browser, "sales");
+    const { context, page, dir } = await newRecording(browser, "desktop-customers", DESKTOP);
+    await loginAs(page, "sales");
+    await goto(page, "/customers");
+    await waitContent(page, /customer|ledger|balance/i);
+    await beat(1800);
+    const row = page.locator("tr, [role='row']").filter({ hasText: /traders|construction|builder/i }).first();
+    if (await row.count()) { await row.click().catch(() => {}); await beat(2000); }
+    await finish(context, page, dir, "desktop-customers");
+  },
+
+  "desktop-gate-passes": async (browser) => {
+    await prepPassword(browser, "owner");
+    const { context, page, dir } = await newRecording(browser, "desktop-gate-passes", DESKTOP);
+    await loginAs(page, "owner");
+    await goto(page, "/gate-passes");
+    await waitContent(page, /gate|pass|material out/i);
+    await beat(2000);
+    await finish(context, page, dir, "desktop-gate-passes");
+  },
+
+
+  "mobile-site-indent": async (browser) => {
+    await prepPassword(browser, "site");
+    const { context, page, dir } = await newRecording(browser, "mobile-site-indent", MOBILE);
+    await loginAs(page, "site");
+    await goto(page, "/m/requisitions");
+    await waitContent(page, /requisition|indent|request|material/i, 30000);
+    await beat(2000);
+    const fab = page.getByRole("button", { name: /new|raise|create|request/i }).first();
+    if (await fab.count()) { await fab.click().catch(() => {}); await beat(2000); }
+    await finish(context, page, dir, "mobile-site-indent");
+  },
+
+  "mobile-guard-gate-pass": async (browser) => {
+    await prepPassword(browser, "owner");
+    const { context, page, dir } = await newRecording(browser, "mobile-guard-gate-pass", MOBILE);
+    await loginAs(page, "owner");
+    await goto(page, "/m/gate-pass");
+    await waitContent(page, /gate|pass|exit|material/i, 30000);
+    await beat(2000);
+    await page.mouse.wheel(0, 350);
+    await beat(1600);
+    await finish(context, page, dir, "mobile-guard-gate-pass");
+  },
+
   "desktop-sales-collections": async (browser) => {
     await prepPassword(browser, "finance");
     const { context, page, dir } = await newRecording(browser, "desktop-sales-collections", DESKTOP);
