@@ -4,7 +4,9 @@ import { PrintHeader } from "@/components/print/print-header";
 import { prisma } from "@nirman/db";
 import { toNum, getCompany, scopeWhere, getUserPermissions } from "@/lib/server";
 import { PERM } from "@/lib/roles";
-import { amountInWords } from "@nirman/services";
+import { amountInWords, splitGst, getStateCodeFromGstin } from "@nirman/services";
+import Decimal from "decimal.js";
+import { INDIAN_STATES } from "@/lib/indian-states";
 import {formatCurrency, formatNumber} from "@/lib/utils";
 import { notFound } from "next/navigation";
 
@@ -51,12 +53,21 @@ export default async function MaterialSaleInvoicePage({
   const total = toNum(sale.totalAmount);
   const words = amountInWords(total);
 
+  // GST tax-type breakup (CGST+SGST intra-state, IGST inter-state) — same
+  // derivation the GSTR-1 report uses, so the document and the return agree.
+  // Place of supply is derivable only from the buyer's GSTIN state code; an
+  // unregistered buyer's delivery state is not captured today, so the line
+  // appears only when it can be stated truthfully.
+  const gstSplit = splitGst(new Decimal(gstTotal), company.gstin, sale.customer.gstin);
+  const posCode = getStateCodeFromGstin(sale.customer.gstin) ?? null;
+  const posState = posCode ? INDIAN_STATES.find((st) => st.code === posCode)?.name ?? null : null;
+
   return (<>
           <PrintToolbar title="Material Sale Invoice" />
     <main><div className="print-page mx-auto max-w-3xl bg-white p-8 text-black print:p-4">
       <PrintHeader
         company={company}
-        title="Material Sale Invoice"
+        title={gstTotal > 0 ? "Tax Invoice" : "Bill of Supply"}
         docNumber={sale.saleNumber}
         date={sale.saleDate}
       />
@@ -75,6 +86,7 @@ export default async function MaterialSaleInvoicePage({
           {sale.customer.address && <div className="text-xs text-gray-500">{sale.customer.address}</div>}
           {sale.customer.phone && <div className="text-xs text-gray-500">Ph: {sale.customer.phone}</div>}
           {sale.customer.gstin && <div className="text-xs text-gray-500">GSTIN: {sale.customer.gstin}</div>}
+          {posState && posCode && <div className="text-xs text-gray-500">Place of Supply: {posState} ({posCode})</div>}
         </div>
       </div>
 
@@ -164,12 +176,26 @@ export default async function MaterialSaleInvoicePage({
             <td colSpan={2} className="px-2 py-1.5 text-right font-semibold tnum">{formatCurrency(subtotal)}</td>
             <td className="px-2 py-1.5 text-right tnum">{formatCurrency(subtotal)}</td>
           </tr>
-          {gstTotal > 0 && (
+          {gstTotal > 0 && gstSplit.igst.gt(0) && (
             <tr>
-              <td colSpan={5} className="px-2 py-1.5 text-right font-semibold">GST Total:</td>
-              <td colSpan={2} className="px-2 py-1.5 text-right font-semibold tnum">{formatCurrency(gstTotal)}</td>
-              <td className="px-2 py-1.5 text-right tnum">{formatCurrency(gstTotal)}</td>
+              <td colSpan={5} className="px-2 py-1.5 text-right font-semibold">IGST:</td>
+              <td colSpan={2} className="px-2 py-1.5 text-right font-semibold tnum">{formatCurrency(gstSplit.igst.toNumber())}</td>
+              <td className="px-2 py-1.5 text-right tnum">{formatCurrency(gstSplit.igst.toNumber())}</td>
             </tr>
+          )}
+          {gstTotal > 0 && gstSplit.cgst.gt(0) && (
+            <>
+              <tr>
+                <td colSpan={5} className="px-2 py-1.5 text-right font-semibold">CGST:</td>
+                <td colSpan={2} className="px-2 py-1.5 text-right font-semibold tnum">{formatCurrency(gstSplit.cgst.toNumber())}</td>
+                <td className="px-2 py-1.5 text-right tnum">{formatCurrency(gstSplit.cgst.toNumber())}</td>
+              </tr>
+              <tr>
+                <td colSpan={5} className="px-2 py-1.5 text-right font-semibold">SGST:</td>
+                <td colSpan={2} className="px-2 py-1.5 text-right font-semibold tnum">{formatCurrency(gstSplit.sgst.toNumber())}</td>
+                <td className="px-2 py-1.5 text-right tnum">{formatCurrency(gstSplit.sgst.toNumber())}</td>
+              </tr>
+            </>
           )}
           <tr className="border-t-2 border-black">
             <td colSpan={7} className="px-2 py-2 text-right font-bold">Grand Total:</td>
@@ -197,7 +223,7 @@ export default async function MaterialSaleInvoicePage({
         <ol className="ml-4 list-decimal space-y-0.5">
           <li>Payment is due as per the agreed terms.</li>
           <li>Goods once sold are not returnable unless defective.</li>
-          <li>Prices are inclusive of applicable GST.</li>
+          <li>Prices are exclusive of GST; tax is charged additionally as shown.</li>
           <li>This is a computer-generated invoice.</li>
         </ol>
       </div>
