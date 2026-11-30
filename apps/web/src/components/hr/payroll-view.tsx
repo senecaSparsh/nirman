@@ -162,7 +162,11 @@ function PayrollStatsBar({ periods }: { periods: PayrollRow[] }) {
   const processed = periods.filter((p) => p.status === "PROCESSED").length;
   const paid = periods.filter((p) => p.status === "PAID").length;
   const totalNetPaid = periods.filter((p) => p.status === "PAID").reduce((sum, p) => sum + toNum(p.totalNet), 0);
-  const avgNet = total > 0 ? periods.reduce((sum, p) => sum + toNum(p.totalNet), 0) / total : 0;
+  // Average over periods that actually ran payroll — including never-run
+  // drafts dilutes the figure a finance head uses for cash planning
+  // (12 processed periods of ₹17L avg ₹10L once zero-drafts are mixed in).
+  const runPeriods = periods.filter((p) => toNum(p.totalNet) > 0);
+  const avgNet = runPeriods.length > 0 ? runPeriods.reduce((sum, p) => sum + toNum(p.totalNet), 0) / runPeriods.length : 0;
 
   return (
     <div className="grid grid-cols-2 divide-border overflow-hidden rounded-lg border border-border bg-card sm:grid-cols-4 sm:divide-x divide-y sm:divide-y-0">
@@ -174,7 +178,7 @@ function PayrollStatsBar({ periods }: { periods: PayrollRow[] }) {
       <div className="flex flex-col gap-0.5 p-3">
         <span className="text-label text-muted-foreground">Avg Net / Period</span>
         <span className="text-figure text-foreground">{formatCurrency(avgNet)}</span>
-        <span className="text-micro text-muted-foreground">across all periods</span>
+        <span className="text-micro text-muted-foreground">across {runPeriods.length} run period{runPeriods.length === 1 ? "" : "s"}</span>
       </div>
       <div className="flex flex-col gap-0.5 p-3">
         <span className="text-label text-muted-foreground">Total Paid Out</span>
