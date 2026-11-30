@@ -57,6 +57,7 @@
 - Playwright smoke in CI (G2). k6 load test (G6).
 - Next 16: rename `middleware.ts` to `proxy.ts`. The build warns that the old name is deprecated.
 - Field give-back: measure it in the pilot, don't guess.
+- Print/tax capture gap: material-sale invoices now split CGST/SGST/IGST + show place of supply when derivable (2026-11-26). Asset-sale (property) documents still show lump GST — correct splitting needs the property's state (POS for immovable property is where it sits), which isn't captured. Decide: add `Project.stateCode` (select at project creation) so allotment/tax documents can split honestly; buyers are usually unregistered so GSTIN derivation can't work here.
 - Gap audit 2026-10-31 (`docs/GAP-AUDIT-2026-10-31.md`): decide `projectCost.sourceDprId` (write it or remove it); custom-role permission editing in UI; lead bulk actions + CSV import + follow-up reminders; CGST/SGST/IGST auto-split on expense claims; "my tasks" + "today's DPR" on home briefing; tappable mobile attendance rows.
 
 ## Stop (don't start)

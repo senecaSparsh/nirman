@@ -526,3 +526,28 @@ PO lines, not supplier-invoice lines.
 - **Residual / owner-pending:** production ErrorLog + Feedback mining
   (needs SSH); customer WhatsApp reports should move into the feedback
   inbox now that it notifies; VPS password rotation still pending.
+
+## 2026-11-26 (later) — Outward-face audit: documents that leave the building
+
+- **Framing:** internal bugs embarrass; document bugs damage the brand —
+  invoices, demand notices and receipts are what customers show THEIR customers.
+- **Material-sale invoice:** GST lump sum → CGST/SGST/IGST breakup via the
+  same splitGst derivation as GSTR-1 (document and return now agree);
+  place of supply shown when derivable from buyer GSTIN, never fabricated;
+  title "Tax Invoice" vs "Bill of Supply" by whether GST is charged;
+  contradictory "prices inclusive of GST" term corrected to exclusive.
+  Both tax paths verified live on rendered documents.
+- **Demand notice:** "2th installment" ordinal bug fixed (12-case verified);
+  bank section could never show real details (no Company bank fields
+  existed) while promising "the following bank account" — added
+  bankName/bankAccountNumber/bankIfsc to Company (migration applied to all
+  3 DBs), owner-validated IFSC via shared schema, settings UI beside UPI,
+  conditional real details on the notice with honest fallback copy.
+  Verified live: HDFC details render on the document.
+- **Deferred honestly:** asset-sale GST breakup needs Project.stateCode
+  capture — decision item on the launch board. Buyer-GSTIN derivation
+  can't work for unregistered property buyers, and guessing prints wrong
+  tax splits on legal documents.
+- **Infra note:** dev server restart needed after schema changes (stale
+  globalThis prisma client) — cost one verification cycle; restarted with
+  fresh client.

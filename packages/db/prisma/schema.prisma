@@ -33,6 +33,11 @@ model Company {
   // notices and reminders carry a tap-to-pay UPI intent link so the buyer
   // can settle the installment straight from the message.
   upiId                      String?
+  // Beneficiary bank details printed on demand notices/receipts so buyers
+  // can NEFT/RTGS installments without calling the office.
+  bankName                 String?
+  bankAccountNumber        String?
+  bankIfsc                 String?
   // GL period lock — no journal entry may post with entryDate on or before
   // this date. Finance advances it after each filing (GSTR / month close).
   glLockedUntil              DateTime?

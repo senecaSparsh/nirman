@@ -3,7 +3,7 @@ import { prisma } from "@nirman/db";
 import { apiHandler, getCompany, getCompanyDescendantIds, getManageableCompanyIds, getOwnRole, json, requirePermission } from "@/lib/server";
 import { PERM, OPTIONAL_MODULE_KEYS, canDoOwnerOnly } from "@/lib/roles";
 import { z } from "zod";
-import { gstinSchema, panSchema } from "@/lib/schemas";
+import { gstinSchema, ifscSchema, panSchema } from "@/lib/schemas";
 
 /** GET /api/companies/[id] — fetch a single company by ID */
 export const GET = apiHandler(async (_req: NextRequest, ctx: { params: Promise<{ id: string }> }) => {
@@ -45,6 +45,10 @@ const companyUpdateSchema = z.object({
   pan: z.string().optional().nullable(),
   // UPI VPA for payment links on demand notices (e.g. company@hdfcbank)
   upiId: z.string().trim().regex(/^[\w.\-]{2,}@[A-Za-z]{2,}$/, "Invalid UPI ID (expected name@bank)").optional().nullable(),
+  // Beneficiary bank details printed on demand notices/receipts.
+  bankName: z.string().trim().max(120).optional().nullable(),
+  bankAccountNumber: z.string().trim().regex(/^\d{6,18}$/, "Account number must be 6-18 digits").optional().nullable(),
+  bankIfsc: z.string().trim().optional().nullable(),
   // Books locked through this date (inclusive) — no JE posts into it.
   // Null unlocks. Owner-only, like the other tax-identity fields.
   glLockedUntil: z.string().optional().nullable(),
@@ -157,7 +161,7 @@ export const PATCH = apiHandler(async (req: NextRequest, ctx: { params: Promise<
   if (typeof data.gstin === "string") data.gstin = data.gstin.trim().toUpperCase() || null;
   if (typeof data.pan === "string") data.pan = data.pan.trim().toUpperCase() || null;
   if (data.gstin !== undefined || data.pan !== undefined) {
-    const current = await prisma.company.findUnique({ where: { id }, select: { gstin: true, pan: true } });
+    const current = await prisma.company.findUnique({ where: { id }, select: { gstin: true, pan: true, bankIfsc: true } });
     if (data.gstin !== undefined && data.gstin !== current?.gstin) {
       const check = gstinSchema.safeParse(data.gstin);
       if (!check.success) return json({ error: check.error.issues[0]?.message ?? "Invalid GSTIN" }, { status: 400 });
@@ -165,6 +169,13 @@ export const PATCH = apiHandler(async (req: NextRequest, ctx: { params: Promise<
     if (data.pan !== undefined && data.pan !== current?.pan) {
       const check = panSchema.safeParse(data.pan);
       if (!check.success) return json({ error: check.error.issues[0]?.message ?? "Invalid PAN" }, { status: 400 });
+    }
+    if (data.bankIfsc !== undefined && data.bankIfsc !== null && data.bankIfsc !== "") {
+      const check = ifscSchema.safeParse(data.bankIfsc);
+      if (!check.success) return json({ error: check.error.issues[0]?.message ?? "Invalid IFSC" }, { status: 400 });
+      data.bankIfsc = check.data;
+    } else if (data.bankIfsc !== undefined) {
+      data.bankIfsc = null;
     }
   }
   if (data.code) data.code = data.code.toUpperCase();

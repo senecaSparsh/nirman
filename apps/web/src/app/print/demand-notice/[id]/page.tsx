@@ -19,6 +19,13 @@ import { amountInWords, computeLateInterest, LATE_INTEREST_RATE } from "@nirman/
  *
  * The URL takes the PaymentScheduleItem ID — the specific installment being demanded.
  */
+/** English ordinal for installment numbering on a legal document — 1st, 2nd, 3rd, 4th… */
+function ordinal(n: number): string {
+  if (n % 100 >= 11 && n % 100 <= 13) return `${n}th`;
+  const suffix = n % 10 === 1 ? "st" : n % 10 === 2 ? "nd" : n % 10 === 3 ? "rd" : "th";
+  return `${n}${suffix}`;
+}
+
 export default async function DemandNoticePage({
   params,
 }: {
@@ -40,7 +47,7 @@ export default async function DemandNoticePage({
     wbsNode: { select: { name: true, code: true } },
   } as const;
 
-  let company: { id: string; name: string; address: string | null; gstin: string | null; phone: string | null; email: string | null; upiId?: string | null } | null = null;
+  let company: { id: string; name: string; address: string | null; gstin: string | null; phone: string | null; email: string | null; upiId?: string | null; bankName?: string | null; bankAccountNumber?: string | null; bankIfsc?: string | null } | null = null;
   let item = null;
 
   const user = await getCurrentUser();
@@ -74,7 +81,7 @@ export default async function DemandNoticePage({
       if (saleCompanyId) {
         company = await prisma.company.findUnique({
           where: { id: saleCompanyId },
-          select: { id: true, name: true, address: true, gstin: true, phone: true, email: true, upiId: true },
+          select: { id: true, name: true, address: true, gstin: true, phone: true, email: true, upiId: true, bankName: true, bankAccountNumber: true, bankIfsc: true },
         });
       }
     }
@@ -172,7 +179,7 @@ export default async function DemandNoticePage({
         <p>
           Pursuant to the allotment letter and the payment schedule agreed upon for {assetLabel}
           {" "}in {projectName}, you are hereby requested to remit the{" "}
-          <strong>{item.installmentNo === 1 ? "first" : `${item.installmentNo}th`} installment</strong>{" "}
+          <strong>{ordinal(item.installmentNo)} installment</strong>{" "}
           towards the sale consideration as per the details below:
         </p>
       </section>
@@ -272,7 +279,7 @@ export default async function DemandNoticePage({
         </h2>
         <div className="rounded border border-gray-300 p-3 text-sm text-gray-800">
           <p className="mb-2">
-            Please remit the balance due on or before the due date to the following bank account:
+            Please remit the balance due on or before the due date{company.bankAccountNumber ? " to the following bank account" : ""}:
           </p>
           <table className="w-full text-sm">
             <tbody>
@@ -286,10 +293,27 @@ export default async function DemandNoticePage({
                   <td className="py-1">{company.gstin}</td>
                 </tr>
               )}
-              <tr>
-                <td className="py-1 pr-4 font-semibold text-gray-600">Bank</td>
-                <td className="py-1 text-gray-500">[Please contact our office for bank details]</td>
-              </tr>
+              {company.bankName && company.bankAccountNumber && company.bankIfsc ? (
+                <>
+                  <tr>
+                    <td className="py-1 pr-4 font-semibold text-gray-600">Bank</td>
+                    <td className="py-1">{company.bankName}</td>
+                  </tr>
+                  <tr>
+                    <td className="py-1 pr-4 font-semibold text-gray-600">Account No.</td>
+                    <td className="py-1 font-mono">{company.bankAccountNumber}</td>
+                  </tr>
+                  <tr>
+                    <td className="py-1 pr-4 font-semibold text-gray-600">IFSC</td>
+                    <td className="py-1 font-mono">{company.bankIfsc}</td>
+                  </tr>
+                </>
+              ) : (
+                <tr>
+                  <td className="py-1 pr-4 font-semibold text-gray-600">Bank</td>
+                  <td className="py-1 text-gray-500">Contact our office for bank details{company.upiId ? ", or pay instantly by UPI below" : ""}.</td>
+                </tr>
+              )}
               <tr>
                 <td className="py-1 pr-4 font-semibold text-gray-600">Reference</td>
                 <td className="py-1 font-mono">{demandNo} · {sale.saleNumber}</td>

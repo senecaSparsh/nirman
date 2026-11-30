@@ -70,6 +70,9 @@ type CompanyInfo = {
   publicListingsEnabled?: boolean;
   // Optional modules switched off for this company — owner-only (API enforces).
   disabledModules?: string[];
+  bankName?: string | null;
+  bankAccountNumber?: string | null;
+  bankIfsc?: string | null;
   address: string | null;
   lat: number | null;
   lng: number | null;
@@ -333,6 +336,9 @@ export function SettingsView({
           glLockedUntil: companyForm.glLockedUntil || null,
           publicListingsEnabled: companyForm.publicListingsEnabled ?? false,
           disabledModules: companyForm.disabledModules ?? [],
+          bankName: companyForm.bankName?.trim() || null,
+          bankAccountNumber: companyForm.bankAccountNumber?.trim() || null,
+          bankIfsc: companyForm.bankIfsc?.trim() || null,
           address: companyForm.address?.trim() || null,
           lat: companyForm.lat ?? null,
           lng: companyForm.lng ?? null,
@@ -488,6 +494,14 @@ export function SettingsView({
                     <div className="space-y-1.5">
                       <Label htmlFor="co-upi" hint="Adds a tap-to-pay link to demand notices — e.g. company@hdfcbank">UPI ID</Label>
                       <Input id="co-upi" value={companyForm.upiId ?? ""} onChange={(e) => setCompanyForm((f) => ({ ...f, upiId: e.target.value }))} placeholder="name@bank" />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label hint="Printed on demand notices so buyers can NEFT/RTGS installments without calling your office">Bank account for collections</Label>
+                      <div className="grid gap-2 sm:grid-cols-3">
+                        <Input aria-label="Bank name" value={companyForm.bankName ?? ""} onChange={(e) => setCompanyForm((f) => ({ ...f, bankName: e.target.value }))} placeholder="Bank — e.g. HDFC Bank" />
+                        <Input aria-label="Account number" value={companyForm.bankAccountNumber ?? ""} onChange={(e) => setCompanyForm((f) => ({ ...f, bankAccountNumber: e.target.value.replace(/\D/g, "") }))} placeholder="Account number" inputMode="numeric" />
+                        <Input aria-label="IFSC" value={companyForm.bankIfsc ?? ""} onChange={(e) => setCompanyForm((f) => ({ ...f, bankIfsc: e.target.value.toUpperCase() }))} placeholder="IFSC" className="uppercase" maxLength={11} />
+                      </div>
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="co-lock" hint="No journal entry can be dated on/before this — advance after each month's filings">Books locked through</Label>
