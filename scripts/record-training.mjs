@@ -364,6 +364,32 @@ const scenarios = {
     await finish(context, page, dir, "mobile-guard-gate-pass");
   },
 
+  "desktop-owner-approve-po": async (browser) => {
+    await prepPassword(browser, "owner");
+    const { context, page, dir } = await newRecording(browser, "desktop-owner-approve-po", DESKTOP);
+    await loginAs(page, "owner");
+    await goto(page, "/approvals");
+    await waitContent(page, /approve|purchase order/i, 30000);
+    await beat(2400);
+    // expand the first PO's lines — reviewing before deciding is the workflow
+    const showLines = page.getByRole("button", { name: /show \d+ lines/i }).first();
+    if (await showLines.count()) { await showLines.click(); await beat(2200); }
+    await page.mouse.wheel(0, 300);
+    await beat(1600);
+    // approve the first PO — the real money decision, on camera
+    const approveBtn = page.getByRole("button", { name: /approve & order/i }).nth(1);
+    if (await approveBtn.count()) {
+      await approveBtn.click();
+      await beat(2000);
+      // confirmation dialog if present — confirm it
+      // target the dialog's confirm — the page behind is full of "Approve" buttons
+      const dialog = page.getByRole("dialog").first();
+      const confirmBtn = dialog.getByRole("button", { name: /approve/i }).first();
+      if (await confirmBtn.count()) { await confirmBtn.click().catch(() => {}); await beat(2600); }
+    }
+    await finish(context, page, dir, "desktop-owner-approve-po");
+  },
+
   "desktop-sales-collections": async (browser) => {
     await prepPassword(browser, "finance");
     const { context, page, dir } = await newRecording(browser, "desktop-sales-collections", DESKTOP);

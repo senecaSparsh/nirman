@@ -890,3 +890,22 @@ site is the highest-theft-risk event in construction.
 Employee account creation (`employee-account.ts`) is phone-centric with
 normalized-phone enforcement and conflict checks. The seed user lacks a phone
 because seed scripts bypass the real flow. No product gap.
+
+## Print PDF verification (page.pdf ground truth) — passed
+
+Generated actual A4 PDFs and inspected visually:
+
+- **Sale invoice (plot)**: digits ₹5.20Cr = words "Five Crore Twenty Lakh" exact;
+  TDS -₹5.20L (statutory 1%); balance ₹4.11Cr reconciles to the rupee.
+- **Statement of account**: same sale, same figures — documents agree; balance-in-words
+  "Four Crore Ten Lakh Eighty Thousand" exact; UPI QR block renders with remark;
+  legally careful footnote (SBI MCLR + 2% disclosure, "true to the seller's books").
+- **Material-sale tax invoice**: Place of Supply Maharashtra (27) prints; CGST ₹45 +
+  SGST ₹45 — the B2C counter-sale fix verified in the actual print artifact;
+  words exact.
+- Demand-notice route 404s on a sale id — correct behavior (needs its own id type);
+  content verified live in the earlier pass.
+
+Residual risk: multi-page stress unverified — test entities fit one page each;
+a 20-line invoice or 15-row payment history could still break layout. Needs a
+content-rich fixture to prove.
