@@ -564,3 +564,17 @@ PO lines, not supplier-invoice lines.
   u/s 194-IA … (in your Form 26AS)". Portal, receipts and statements now
   show the same number for the same sale.
 - **Verified:** web typecheck clean; office-side rules unchanged.
+
+## 2026-11-26 (outward-face, cont.) — WhatsApp reminder copy
+
+- **Checked & cleared:** the overdue-reminder coverage question — the
+  send-reminders route queries PENDING items as the advance-warning path;
+  overdue DUE/PARTIAL items are covered by the crm.ts due-flip +
+  dueReminderCandidates pipeline with UPI tap-to-pay links. No gap.
+- **Defect fixed:** customer-facing reminders said "Sale x4k9z2" (raw
+  database-id suffix when no deed number yet) with enum "SALE payment"
+  and staff-phrasing "please process before the due date". Customers
+  don't process payments — they pay them. Now: booking number, human
+  type labels ("installment payment", …), recipient phrasing, and
+  "Please ignore if already paid" — the line that prevents angry replies
+  when a payment is already in transit.

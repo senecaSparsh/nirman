@@ -74,7 +74,7 @@ export const POST = apiHandler(async (req: NextRequest) => {
           company.id,
           {
             type: "SALE",
-            entityName: `Sale ${sale.saleDeedNo ?? sale.id.slice(-6)}`,
+            entityName: `booking ${sale.saleNumber}`,
             amount: Number(item.totalAmount),
             dueDate: item.dueDate?.toISOString().slice(0, 10) ?? null,
           },
@@ -82,7 +82,7 @@ export const POST = apiHandler(async (req: NextRequest) => {
         );
         reminders.push({
           type: "SALE",
-          entityName: `Sale ${sale.saleDeedNo ?? sale.id.slice(-6)}`,
+          entityName: `booking ${sale.saleNumber}`,
           amount: Number(item.totalAmount),
           dueDate: item.dueDate?.toISOString().slice(0, 10) ?? null,
           recipient: sale.customer?.name ?? "Unknown",

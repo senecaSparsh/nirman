@@ -436,9 +436,21 @@ export async function notifyPaymentDue(
   recipients: Array<{ phone?: string | null; email?: string | null; name: string }>,
 ) {
   const fmt = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
-  const dueStr = payment.dueDate ? ` due on ${payment.dueDate}` : "";
-  const balanceStr = payment.balanceDue != null ? ` (Total balance: ${fmt(payment.balanceDue)})` : "";
-  const message = `🔔 Payment Reminder: ${payment.type} payment of ${fmt(payment.amount)} for ${payment.entityName}${dueStr}${balanceStr}. Please process before the due date.`;
+  const dueStr = payment.dueDate ? ` falls due on ${payment.dueDate}` : "";
+  const balanceStr = payment.balanceDue != null ? ` Total balance: ${fmt(payment.balanceDue)}.` : "";
+  // Human labels — raw enum names ("SALE", "LAND") read like internal
+  // system output in a customer's WhatsApp.
+  const TYPE_LABEL: Record<string, string> = {
+    SALE: "installment payment",
+    LAND: "land payment",
+    RENT: "rent payment",
+    SUPPLIER: "supplier payment",
+  };
+  const label = TYPE_LABEL[payment.type] ?? "payment";
+  // Recipient-appropriate phrasing: customers don't "process" payments,
+  // they pay them — and "please ignore if already paid" prevents angry
+  // replies when a payment is already in transit.
+  const message = `Payment reminder: your ${label} of ${fmt(payment.amount)} for ${payment.entityName}${dueStr}. Kindly remit at your earliest convenience.${balanceStr} Please ignore if already paid.`;
 
   const results = [];
   for (const r of recipients) {
