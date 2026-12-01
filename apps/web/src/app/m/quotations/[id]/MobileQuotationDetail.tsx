@@ -354,7 +354,15 @@ export function MobileQuotationDetail({
       {/* ── Quote gate status + Add button (compact) ── */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5">
-          {toNum(activeQuotes.length) >= toNum(request.minQuotesRequired) ? (
+          {request.status === "APPROVED" || request.status === "CANCELLED" || request.status === "CLOSED" ? (
+            // Terminal states: collection is closed and losing quotes are
+            // auto-rejected, so the active count no longer means anything —
+            // show what actually happened instead of a stale call for more.
+            <span className="flex items-center gap-1 text-m-label font-semibold" style={{ color: "var(--color-go)" }}>
+              <Check className="size-3" />
+              {quotes.length} quote{quotes.length === 1 ? "" : "s"} received — {request.status === "APPROVED" ? "winner selected" : request.status.toLowerCase()}
+            </span>
+          ) : toNum(activeQuotes.length) >= toNum(request.minQuotesRequired) ? (
             <span className="flex items-center gap-1 text-m-label font-semibold" style={{ color: "var(--color-go)" }}>
               <Check className="size-3" />
               {activeQuotes.length}/{request.minQuotesRequired} quotes
