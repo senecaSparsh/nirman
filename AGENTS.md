@@ -34,6 +34,42 @@ the VPS. Fix: `./scripts/prod-health-check.sh` (auto-uploads + restarts).
 the `coolify-proxy` container isn't on the app network. Fix:
 `ssh nirman-vps 'docker network connect oa346mulnes3pgn6gmij6dih coolify-proxy'`
 
+## Local databases and auth mode (read before verifying anything)
+
+Two local Postgres databases matter, and confusing them has repeatedly
+produced phantom evidence:
+
+- `nirman_rotation_test` — the **scratch/demo database**. The demo personas
+  (Vardaan Kumar/OWNER, Manish Kumar/FINANCE_HEAD, Raviraj Singh/PROCUREMENT,
+  Mani Singh/SALES, Yash Saxena/SITE_ENGINEER) live here with their projects,
+  and every training video + deep-write audit (2026-11-30/12-01) ran against
+  it. **Run the dev server against this DB when testing:**
+  `DATABASE_URL="postgresql://sparshagarwal@127.0.0.1:5432/nirman_rotation_test?schema=public" pnpm --filter web dev` — the `--filter web` matters: root `pnpm dev` goes through turbo, whose strict env mode strips the inline DATABASE_URL before it reaches Next
+- `nirman_inventory` — what `apps/web/.env` points at by default. Treat as
+  near-live: it mirrors the real ledger's shape, and AGENTS.md write guards
+  apply. Do not write test data here; verify with psql before assuming which
+  DB the running dev server uses (`ps eww <next-server pid> | tr ' ' '\n' | grep DATABASE_URL`).
+
+`AUTH_BYPASS` interacts critically: when `true`, `getSession()` ignores the
+real Better-Auth session entirely and every API call resolves identity via
+the bypass user (first OWNER in the DB — in rotation_test that is Amit
+Patil, not Vardaan). Effect: UI renders the demo-login persona (client-side
+session) while every write/permission check executes as the bypass user —
+split-brain identity. All positive workflow verification stays valid, but
+permission-denial and attribution testing is impossible. For real-auth
+testing keep `AUTH_BYPASS=false` in `apps/web/.env` (current state) — the
+one-click demo buttons create genuine sessions.
+
+Auth endpoints are rate-limited in middleware: **10 attempts/IP/minute across
+sign-in, demo-login, bootstrap, password and otp paths** (skipping the limiter
+entirely when AUTH_BYPASS=true). One one-click login consumes ~4-5 of the
+budget by itself (the sign-in page fires /api/auth/bootstrap up to 3x per load,
+plus demo-login plus sign-in) — so even a single retry inside the same minute
+429s with "Too many attempts". Probes that log in every run land back on
+/sign-in intermittently — the limiter, not a product bug. Cache Playwright storageState
+per role instead (pattern in use: `/tmp/nirman-sessions/<role>.json`, valid
+~50min) and reuse it across probes.
+
 ## Commands
 
 - `pnpm dev` — run web dev server (Turbopack) with **auto-recovery wrapper**. The
