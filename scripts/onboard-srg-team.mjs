@@ -146,6 +146,38 @@ for (const m of TEAM) {
   console.log(`[${m.key}] account created — role=${m.role} scope=${m.scopeType}${m.dept ? ":" + m.dept : ""}`);
 }
 
+// ── 4. provision field staff for the field workflow ──
+// Site engineers / supervisors need activeProjectId + reportingLocationId so
+// self-check-in resolves a project (DPR linkage + traffic-light tiers) and the
+// geofence evaluates. Without these the core daily workflow is undemoable —
+// the onboarding UI captures both at enrollment, so the script must too.
+const FIELD_ROLES = new Set(["SITE_ENGINEER", "SUPERVISOR"]);
+const fieldMembers = results.filter((r) => r.ok && FIELD_ROLES.has(r.role));
+if (fieldMembers.length > 0) {
+  const projects = await api("GET", "/api/projects?limit=50");
+  const project = (projects.json?.projects ?? projects.json ?? []).find((p) => p.status === "ACTIVE") ?? (projects.json?.projects ?? [])[0];
+  if (!project) {
+    console.log("field provisioning SKIPPED — no projects exist yet (run after project creation)");
+  } else {
+    // The locations API has no projectId filter — it returns every location
+    // with its project relation; pick this project's site client-side.
+    const locs = await api("GET", "/api/stock-locations");
+    const allLocs = locs.json?.locations ?? locs.json ?? [];
+    const loc = allLocs.find((l) => l.project?.id === project.id) ?? allLocs.find((l) => l.projectId === project.id);
+    for (const r of fieldMembers) {
+      const patch = await api("PATCH", `/api/employees/${r.empId}`, {
+        activeProjectId: project.id,
+        reportingLocationId: loc?.id,
+      });
+      if (patch.status < 400) {
+        console.log(`[${r.key}] field-provisioned → project "${project.name}"${loc ? ` + reporting location "${loc.name}"` : " (no site location yet — geofence inactive)"}`);
+      } else {
+        console.log(`[${r.key}] field provisioning FAILED ${patch.status}: ${patch.text}`);
+      }
+    }
+  }
+}
+
 console.log("\n═══ SRG REALCON — team credentials ═══");
 console.log("  Vardaan Kumar      OWNER                7017988293  (existing)");
 console.log("  Sanjeev Kumar      ADMIN                9412230391  (existing)");
