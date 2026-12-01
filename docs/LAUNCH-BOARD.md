@@ -87,6 +87,23 @@ Owner directive: no discrimination — anything one surface does, the other must
   stale "need N more" countdown — winner auto-rejects losers, so active count
   dropped to 1 post-approval. Now shows "3 quotes received — winner selected".
 
+## Approval chains + CRM + notifications verified live (2026-12-01, contd. 2)
+
+- **Indent approval**: PATCH action=approve 200, status APPROVED, and the
+  quotation request auto-created (quotation count 3 to 4, new RFQ references
+  the source indent). Tier-1 submitters (OWNER/ADMIN) auto-approve on submit
+  since no higher approver exists — correct hierarchy design.
+- **Indent rejection**: reason is MANDATORY — 400 "tell the requester what
+  to fix" without one; with rejectReason the indent lands REJECTED with the
+  reason preserved on the record. Anti-silent-rejection enforced.
+- **Lead dedupe**: service-layer phone normalization (last 10 digits) blocks
+  open-lead duplicates with 409; returning customers (BOOKED/LOST stage)
+  legitimately re-enter as new leads — correct CRM semantics, verified both
+  directions.
+- **Notifications fire end-to-end**: today's GRN, sale creation, DPR
+  submission, and requisition approval all landed in the in-app inbox
+  (50 deep). The event system is wired across every chain tested.
+
 ## Comparative-quote engine — full loop verified live (2026-12-01)
 
 The owner's strongest, most-repeated requirement verified end-to-end with
