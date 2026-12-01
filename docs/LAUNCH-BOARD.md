@@ -38,6 +38,27 @@ Desktop deep-interaction pass with real auth (the bypass was masking identity �
 
 Honestly open: permission-denial matrix (only now testable with correct identity); desktop approval write as the correct role; My Company ghost workspace — the bypass-era fallback company holding most of the data visible in the training videos; real-auth testing happens in SRG REALCON instead.
 
+## Desktop/mobile power-parity program (same day, continued)
+
+Owner directive: no discrimination — anything one surface does, the other must do. Systematic analysis via the route manifest + surface-map resolution logic (the authoritative source, not route-name guesses) established the real picture:
+
+**Architecture already prevents most discrimination**: `/m/*` routes render on desktop as centered phone-width columns (never blocked), the surface adapter redirects narrow viewports to mobile equivalents via manifest mappings, and most desktop power is embedded contextually in mobile hubs (quotations inside /m/procurement, recurring expenses + budgets inside /m/accounts Planned tab, vendor performance inside supplier profiles, crew management inside /m/hr/employees). Route-name diffs massively overstate the gaps.
+
+**Fixed this session**:
+
+- Desktop notification archive (`/notifications`) — the bell's own comment admitted "no desktop route yet"; desktop users could never review anything beyond the drawer's latest 50 while mobile had full history. Full parity implementation: urgent-first ordering, true unread beyond the cap, deep links, mark-all. Bell's View-all link now renders on every screen (was mobile-only), surface-mapped both directions — verified mobile widths auto-adapt to `/m/notifications`.
+- Mobile goods-receipts archive — desktop had `/goods-receipts` cross-PO; mobile had only per-PO inspect buttons, no way to find a challan without remembering its PO. Now a Receipts tab in the procurement hub: search across PO/supplier/challan/location, inspection-status chips, deep links into PO context. Verified live with real GRN rows.
+- Mobile books-health (`/m/books/health`) — the ledger tie-outs (20/24 passing in scratch — 4 failures are seed-data artifacts worth their own look) now render as field-legible cards. Was hard-blocked for mobile.
+
+**Remaining verified gaps, ranked**:
+
+1. `/finance/dpr-reconciliation` — fleet-wide DPR-cost-vs-GL review queue is desktop-only, but the operational action (marking costs posted) already exists on mobile inside DPR detail pages. Partial gap: the review list, not the power.
+2. `/feedback` — desktop-only, low operational value.
+3. `/renovations` — desktop-only, niche.
+4. Desktop-native versions of mobile-first field surfaces — not power gaps (desktop reaches `/m/*` fine) but presentation polish.
+
+**Methodology note for future parity work**: use `resolveTarget(path, "", true)` over `DESKTOP_ROUTES` for hard gaps and cross-check mobile coverage contextually before building — most candidates dissolve. 15 initial hard-gap candidates reduced to 4 real ones.
+
 ## Real-auth permissions pass (continued session, same day)
 
 First-ever valid test of role-based access. Discovered `AUTH_BYPASS=true` had been silently overriding every session with an OWNER-tier identity — all prior "role" testing actually ran as owner. Flipped it off and re-verified with genuine per-role sessions.
