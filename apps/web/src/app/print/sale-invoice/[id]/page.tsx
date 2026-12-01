@@ -81,6 +81,16 @@ export default async function SaleInvoicePage({
         date={sale.saleDate}
       />
 
+      {sale.status === "CANCELLED" && (
+        <div className="mt-3 rounded-md border-2 border-red-600 bg-red-50 px-4 py-2.5 text-center print:border-red-600 print:bg-red-50">
+          <div className="text-lg font-bold uppercase tracking-widest text-red-700">Cancelled</div>
+          <div className="text-xs text-red-700">
+            This sale was cancelled. This document is a historical record only —
+            it does not represent an active allotment and no amount shown here is due or receivable.
+          </div>
+        </div>
+      )}
+
       {/* Company + Customer info */}
       <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
         <div className="rounded-md border border-gray-300 p-2.5">

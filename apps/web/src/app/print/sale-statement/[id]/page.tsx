@@ -84,6 +84,16 @@ export default async function SaleStatementPage({
     <main><div className="mx-auto max-w-[21cm] bg-white p-8 font-serif text-[13px] leading-relaxed text-slate-900 print:p-0">
       <PrintHeader company={company} title="Statement of Account" docNumber={`STMT-${sale.saleNumber}`} date={new Date()} />
 
+      {sale.status === "CANCELLED" && (
+        <div className="mt-3 rounded-md border-2 border-red-600 bg-red-50 px-4 py-2.5 text-center print:border-red-600 print:bg-red-50">
+          <div className="text-lg font-bold uppercase tracking-widest text-red-700">Cancelled</div>
+          <div className="text-xs text-red-700">
+            This sale was cancelled. This document is a historical record only —
+            it does not represent an active allotment and no amount shown here is due or receivable.
+          </div>
+        </div>
+      )}
+
       <div className="mt-4 rounded border border-slate-200 p-3 text-[12px]">
         <div><strong>Allottee:</strong> {sale.customer.name}</div>
         <div><strong>Unit:</strong> {unit} · <strong>Project:</strong> {sale.project?.name ?? "—"} · <strong>Sale:</strong> {sale.saleNumber}</div>
