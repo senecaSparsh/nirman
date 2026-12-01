@@ -68,6 +68,7 @@ export const DESKTOP_ROUTES = new Set<string>([
   "/me",
   "/measurement-book",
   "/my-tasks",
+  "/notifications",
   "/onboarding",
   "/permissions",
   "/petty-cash",
