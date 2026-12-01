@@ -49,13 +49,16 @@ Owner directive: no discrimination — anything one surface does, the other must
 - Desktop notification archive (`/notifications`) — the bell's own comment admitted "no desktop route yet"; desktop users could never review anything beyond the drawer's latest 50 while mobile had full history. Full parity implementation: urgent-first ordering, true unread beyond the cap, deep links, mark-all. Bell's View-all link now renders on every screen (was mobile-only), surface-mapped both directions — verified mobile widths auto-adapt to `/m/notifications`.
 - Mobile goods-receipts archive — desktop had `/goods-receipts` cross-PO; mobile had only per-PO inspect buttons, no way to find a challan without remembering its PO. Now a Receipts tab in the procurement hub: search across PO/supplier/challan/location, inspection-status chips, deep links into PO context. Verified live with real GRN rows.
 - Mobile books-health (`/m/books/health`) — the ledger tie-outs (20/24 passing in scratch — 4 failures are seed-data artifacts worth their own look) now render as field-legible cards. Was hard-blocked for mobile.
+- Mobile DPR-reconciliation queue (`/m/books/dpr-reconciliation`) — the fleet-wide DPR-cost-posting review was desktop-only; finance leads were chained to a desk for what is often field-verification work. Mobile surface renders the same shared API feed with awaiting-cost-posting counts and the mark-posted action. Verified live: 10 rows awaiting cost-posting in scratch. One cosmetic hydration regeneration remains in the surrounding mobile shell on this route — content unaffected, root cause outside the new component.
+- **Mobile DPR submission verified end-to-end with correct identity** (2026-11 session): site engineer Yash Saxena — FAB opens the form (autosave draft + restore confirmed), project picker correctly scope-filters to assigned projects, the form intercepts labour/material-less submissions with a "submit as no-work day?" confirmation (excellent field UX, not a defect), POST /api/dprs → 201, row verified in scratch with correct `submittedById` attribution, server-rendered list refreshes to show it. Two scratch-data gaps fixed to enable the test: Yash had zero UserScope rows despite PROJECT-scoped SITE_ENGINEER membership (seed never assigns field staff) — assigned to Godrej Park. Confirmed the settings Project-Assignments flow mirrors assignment→UserScope in both directions (POST creates, DELETE removes), so the form's empty-state guidance is accurate.
 
 **Remaining verified gaps, ranked**:
 
-1. `/finance/dpr-reconciliation` — fleet-wide DPR-cost-vs-GL review queue is desktop-only, but the operational action (marking costs posted) already exists on mobile inside DPR detail pages. Partial gap: the review list, not the power.
-2. `/feedback` — desktop-only, low operational value.
-3. `/renovations` — desktop-only, niche.
-4. Desktop-native versions of mobile-first field surfaces — not power gaps (desktop reaches `/m/*` fine) but presentation polish.
+1. `/feedback` — developer-only inbox, desktop is correct for it; not user-facing power.
+2. `/renovations` — desktop-only, niche desk-bound asset work.
+3. Desktop-native versions of mobile-first field surfaces — not power gaps (desktop reaches `/m/*` fine) but presentation polish.
+4. Cosmetic hydration regeneration in the mobile shell on `/m/books/dpr-reconciliation` — content unaffected.
+5. Scratch seed gap worth fixing in the seed itself: demo field staff (Yash Saxena etc.) have no ProjectAssignment/UserScope rows, so the core daily field workflow is untestable out-of-the-box — a fresh clone can't demo DPR submission without manual SQL.
 
 **Methodology note for future parity work**: use `resolveTarget(path, "", true)` over `DESKTOP_ROUTES` for hard gaps and cross-check mobile coverage contextually before building — most candidates dissolve. 15 initial hard-gap candidates reduced to 4 real ones.
 
