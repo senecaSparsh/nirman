@@ -820,6 +820,30 @@ export async function cancelMaterialIssue(id: string, userId?: string, reason?: 
     const companyId = issue.project?.companyId ?? issue.department?.companyId;
     if (!companyId) throw new ServiceError("Cannot determine company for this issue");
 
+    // Gate-pass reality guard — cancellation rewrites stock + GL as if the
+    // goods never left, so it is only truthful while nothing has physically
+    // moved. An EXITED pass means the material is gone from the gate: a cancel
+    // would mint phantom inventory (the books-health tie-out exists precisely
+    // to catch the aftermath). An APPROVED pass may be mid-exit in the guard's
+    // hands — cancel the pass first, then the issue.
+    const blockingPasses = await tx.gatePass.findMany({
+      where: { refType: "MaterialIssue", refId: issue.id, status: { in: ["APPROVED", "EXITED"] } },
+      select: { id: true, status: true, gatePassNumber: true },
+    });
+    const exitedPass = blockingPasses.find((p) => p.status === "EXITED");
+    if (exitedPass) {
+      throw new ServiceError(
+        `Cannot cancel: gate pass ${exitedPass.gatePassNumber} has already physically left the gate. The material must come back through an inward receipt before this issue can be reversed.`,
+        409,
+      );
+    }
+    if (blockingPasses.length > 0) {
+      throw new ServiceError(
+        `Cannot cancel: gate pass ${blockingPasses[0]!.gatePassNumber} is approved and may be mid-exit. Cancel the gate pass first, then cancel this issue.`,
+        409,
+      );
+    }
+
     // Stock + GL reversal only apply to a COMPLETED issue — a PENDING one
     // never drew stock (execution happens at gate-pass approval), so an
     // unconditional ADJUSTMENT_IN would mint phantom inventory.
@@ -885,7 +909,7 @@ export async function cancelMaterialIssue(id: string, userId?: string, reason?: 
     // Cancel any still-pending linked gate pass — a cancelled issue must not
     // leave a PENDING pass in the guard queue (same cascade as supplier returns).
     await tx.gatePass.updateMany({
-      where: { refType: "MaterialIssue", refId: issue.id, status: "PENDING" },
+      where: { refType: "MaterialIssue", refId: issue.id, status: { in: ["PENDING", "DRAFT"] } },
       data: { status: "CANCELLED" },
     });
 

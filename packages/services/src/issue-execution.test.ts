@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Decimal from "decimal.js";
 import type { Prisma } from "@nirman/db";
-import { executeMaterialIssue } from "./issue";
+import { executeMaterialIssue, cancelMaterialIssue } from "./issue";
 import { recordMovement, withStockTransaction } from "./stock-ledger";
 
 vi.mock("./stock-ledger", async importOriginal => ({
@@ -17,7 +17,14 @@ vi.mock("./gl-posting", async importOriginal => ({
   postMaterialIssue: vi.fn(),
 }));
 
-const tx = { materialIssue: { findUnique: vi.fn(), update: vi.fn() } };
+const tx = {
+  materialIssue: { findUnique: vi.fn(), findFirst: vi.fn(), update: vi.fn() },
+  gatePass: { findMany: vi.fn().mockResolvedValue([]), updateMany: vi.fn() },
+  journalEntry: { findMany: vi.fn().mockResolvedValue([]) },
+  materialRequisitionLine: { findMany: vi.fn().mockResolvedValue([]), update: vi.fn() },
+  stockLocationItem: { findMany: vi.fn().mockResolvedValue([]), updateMany: vi.fn() },
+  material: { update: vi.fn() },
+};
 const pending = {
   id: "qa-issue", status: "PENDING", projectId: "qa-project", project: { companyId: "qa-company" },
   fromLocationId: "qa-store", issuedById: null, roundOff: new Decimal(0),
@@ -46,5 +53,41 @@ describe("gate-pass material issue execution", () => {
     tx.materialIssue.findUnique.mockResolvedValue({ ...pending, status: "COMPLETED" });
     await expect(executeMaterialIssue(pending.id)).rejects.toThrow("Cannot execute issue");
     expect(recordMovement).not.toHaveBeenCalled();
+  });
+});
+
+describe("cancelMaterialIssue gate-pass guards", () => {
+  const completed = {
+    ...pending,
+    status: "COMPLETED",
+    issueNumber: "MI-TEST-1",
+    requisitionId: null,
+    department: null,
+  };
+
+  beforeEach(() => {
+    tx.materialIssue.findFirst.mockResolvedValue(completed);
+  });
+
+  it("blocks cancellation when goods have physically exited the gate", async () => {
+    tx.gatePass.findMany.mockResolvedValue([{ id: "gp1", status: "EXITED", gatePassNumber: "GP-1" }]);
+    await expect(cancelMaterialIssue(completed.id, "user-1", "mistake")).rejects.toThrow(/physically left/i);
+    expect(recordMovement).not.toHaveBeenCalled();
+    expect(tx.materialIssue.update).not.toHaveBeenCalled();
+  });
+
+  it("blocks cancellation while an approved pass is mid-exit at the gate", async () => {
+    tx.gatePass.findMany.mockResolvedValue([{ id: "gp2", status: "APPROVED", gatePassNumber: "GP-2" }]);
+    await expect(cancelMaterialIssue(completed.id, "user-1", "mistake")).rejects.toThrow(/gate pass/i);
+    expect(recordMovement).not.toHaveBeenCalled();
+  });
+
+  it("cancels cleanly when only pending/draft passes exist", async () => {
+    tx.gatePass.findMany.mockResolvedValue([]);
+    await cancelMaterialIssue(completed.id, "user-1", "mistake");
+    expect(tx.gatePass.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ status: { in: ["PENDING", "DRAFT"] } }),
+    }));
+    expect(tx.materialIssue.update).toHaveBeenCalled();
   });
 });
