@@ -38,6 +38,19 @@ Desktop deep-interaction pass with real auth (the bypass was masking identity �
 
 Honestly open: permission-denial matrix (only now testable with correct identity); desktop approval write as the correct role; My Company ghost workspace — the bypass-era fallback company holding most of the data visible in the training videos; real-auth testing happens in SRG REALCON instead.
 
+## Real-auth permissions pass (continued session, same day)
+
+First-ever valid test of role-based access. Discovered `AUTH_BYPASS=true` had been silently overriding every session with an OWNER-tier identity — all prior "role" testing actually ran as owner. Flipped it off and re-verified with genuine per-role sessions.
+
+- **Rate-limit self-lockout fixed (`baf8963c`)**: `/api/auth/bootstrap` was inside the 10/min auth budget while the sign-in page fires it several times per load — the page consumed most of the allowance before the user clicked, and two refreshes inside a minute could lock a real user out of their own login. Bootstrap (read-only, reveals nothing `/sign-up` doesn't) is no longer counted; all credential endpoints keep full brute-force protection.
+- **Permission enforcement verified under real auth**: expense-write as SITE_SUPERVISOR and as procurement → 403 "Forbidden — your role does not have permission for this action" (server-side, human-readable). Same write as FINANCE_HEAD → 201, row verified in DB with correct `createdBy` attribution (first verified non-owner write in history).
+- **No cross-role data leaks on desktop surfaces**: unauthorized navigations (procurement→/finance, sales→/hr/payroll) render no data — users land on their own Today page. UX inconsistency noted: some surfaces show explicit denial copy, others silently redirect. Not a security hole; a polish item.
+- **Tenant isolation positive**: a deliberately cross-company write 404'd with "Project not found in this company."
+- **Attribution verified correct**: writes carry the real logged-in user (Manish Kumar as finance), not the bypass-era ghost identity.
+- **Scratch hygiene**: 6 forged session rows (an abandoned harness experiment) deleted; scratch `nirman_rotation_test` confirmed as the dev database; near-live `nirman_inventory` audited — zero contamination from this session's writes (the one expense that landed there mid-session was deleted same-hour).
+- Scratch data correction: Anurag Garg's role restored to PROJECT_DIRECTOR per seed scripts (was FINANCE_HEAD).
+- Harness note for future sessions: demo-login is rate-limited like any credential endpoint — cache Playwright `storageState` per role (~65s pacing per login) instead of re-logging in per probe. mustChangePassword was cleared for demo users in scratch only.
+
 ## Verified 2026-11-30
 
 Walked the app as each role with a camera running — 21 workflow training videos in `~/Downloads/nirman-training-videos/` (README inside indexes them per role). Fixes shipped while walking, all typechecked and most verified live in-browser before commit:
