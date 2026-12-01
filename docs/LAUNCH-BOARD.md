@@ -64,6 +64,29 @@ Owner directive: no discrimination — anything one surface does, the other must
 
 **Methodology note for future parity work**: use `resolveTarget(path, "", true)` over `DESKTOP_ROUTES` for hard gaps and cross-check mobile coverage contextually before building — most candidates dissolve. 15 initial hard-gap candidates reduced to 4 real ones.
 
+## Procure-to-pay + payroll chains verified live (2026-12-01, contd.)
+
+- **Supplier payment semantics**: amount is the GROSS settlement; net cash =
+  amount − TDS. The form computed netPaid but never showed it (unused
+  `_netPaid`) — a payer entering cash-in-hand double-counts TDS and leaves a
+  phantom balance (probe reproduced this exactly). Fixed: live money-meaning
+  preview in the payment dialog. Void+repost correction flow verified end to
+  end — void 200, correct repost, supplier balance exactly Rs 0.
+- **TDS automation depth**: supplier-specific section/rate with statutory
+  defaults (194C 2%, 194J/I/A 10%), PAN-missing escalation to 20% u/s 206AA
+  with warning — real Indian compliance.
+- **Material issue chain**: SA-261201-0001 issued with receiver+vehicle
+  chain-of-custody, COMPLETED on creation — same-site consumption correctly
+  needs no gate crossing; gate passes are gate-created and auto-execute their
+  linked issue (executeMaterialIssue on pass execution).
+- **Payroll (auto-salary vision)**: runs carry attendance-derived daysWorked,
+  PF employee+employer legs, ESI, profession tax, AND the owner's lateDays/
+  lateHalfDayCut rule in the computation, paymentReference + proofUploadId
+  evidence chain.
+- **Mobile quote detail defect fixed**: terminal requests no longer show the
+  stale "need N more" countdown — winner auto-rejects losers, so active count
+  dropped to 1 post-approval. Now shows "3 quotes received — winner selected".
+
 ## Comparative-quote engine — full loop verified live (2026-12-01)
 
 The owner's strongest, most-repeated requirement verified end-to-end with
