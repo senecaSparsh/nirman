@@ -110,11 +110,16 @@ export function isPublicRoute(pathname: string): boolean {
 
 /** Check if a pathname is an auth rate-limited endpoint.
  * Covers all sensitive auth endpoints: sign-in, sign-up, password reset/change,
- * phone-otp, phone-password, demo-login, and bootstrap.
+ * phone-otp, phone-password, and demo-login. bootstrap is deliberately NOT
+ * limited: it is a read-only fresh-deploy probe the sign-in page itself fires
+ * several times per load — counting it meant the page consumed most of the
+ * 10/min budget before the user even clicked, and two refreshes inside a
+ * minute could lock a legitimate user out of their own login. It reveals
+ * nothing /sign-up doesn't already show.
  */
 export function isAuthRateLimitedPath(pathname: string): boolean {
   if (!pathname.startsWith("/api/auth/")) return false;
-  return /sign-in|sign-up|password|phone-otp|phone-password|demo-login|bootstrap/.test(pathname);
+  return /sign-in|sign-up|password|phone-otp|phone-password|demo-login/.test(pathname);
 }
 
 // ── Edge-compatible auth rate limiter ──────────────────────────
