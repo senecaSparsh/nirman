@@ -4,7 +4,7 @@ import { prisma } from "@nirman/db";
 import { getCompany, toNum, getEmployeeAccessScope, scopeWhere } from "@/lib/server";
 import { PrintToolbar } from "@/components/print/print-button";
 import { PrintHeader } from "@/components/print/print-header";
-import { formatCurrency, formatDate, ordinal } from "@/lib/utils";
+import { formatCurrency, formatDate, ordinal } from "@/lib/print-utils";
 
 /**
  * Offer Letter — a formal job offer document generated for each employee.

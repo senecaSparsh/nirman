@@ -4,7 +4,7 @@ import { prisma } from "@nirman/db";
 import { getCompany, getUserPermissions, getEmployeeAccessScope, scopeWhere } from "@/lib/server";
 import { PERM } from "@/lib/roles";
 import { PrintToolbar } from "@/components/print/print-button";
-import { formatDate } from "@/lib/utils";
+import { formatDate } from "@/lib/print-utils";
 
 /**
  * Employee ID Card — a printable identification card with employee

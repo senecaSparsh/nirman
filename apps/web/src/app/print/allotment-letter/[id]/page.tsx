@@ -6,7 +6,7 @@ import { getPortalCustomer } from "@/lib/portal-auth";
 import { PERM } from "@/lib/roles";
 import { PrintToolbar } from "@/components/print/print-button";
 import { PrintHeader } from "@/components/print/print-header";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate } from "@/lib/print-utils";
 import { amountInWords } from "@nirman/services";
 
 /**

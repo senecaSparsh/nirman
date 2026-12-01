@@ -5,7 +5,7 @@ import { prisma } from "@nirman/db";
 import { toNum, getCompany, getUserPermissions, scopeWhere } from "@/lib/server";
 import { PERM } from "@/lib/roles";
 import { amountInWords } from "@nirman/services";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate } from "@/lib/print-utils";
 import { notFound } from "next/navigation";
 
 type MaterialPaymentSummary = { id: string; paymentDate: Date; paymentMode: string; referenceNo: string | null; amount: unknown; status: string; direction: string; chequeStatus: string | null };

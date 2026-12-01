@@ -5,7 +5,7 @@ import { prisma } from "@nirman/db";
 import { toNum, getCompany, getCompanyGroupIds, scopeWhere, getUserPermissions } from "@/lib/server";
 import { PERM } from "@/lib/roles";
 import { amountInWords } from "@nirman/services";
-import {formatCurrency} from "@/lib/utils";
+import {formatCurrency} from "@/lib/print-utils";
 import { notFound } from "next/navigation";
 
 /**

@@ -5,7 +5,7 @@ import { getCompany, toNum, getUserPermissions, scopeWhere } from "@/lib/server"
 import { PERM } from "@/lib/roles";
 import { PrintToolbar } from "@/components/print/print-button";
 import { PrintHeader } from "@/components/print/print-header";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate } from "@/lib/print-utils";
 import { projectEscrowLedgerBalance } from "@nirman/services";
 
 /**

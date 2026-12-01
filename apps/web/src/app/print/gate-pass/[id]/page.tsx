@@ -4,7 +4,7 @@ import { PrintHeader } from "@/components/print/print-header";
 import { prisma } from "@nirman/db";
 import { toNum, getCompany, scopeWhere, getUserPermissions } from "@/lib/server";
 import { PERM } from "@/lib/roles";
-import {formatNumber} from "@/lib/utils";
+import {formatNumber} from "@/lib/print-utils";
 import { notFound } from "next/navigation";
 
 const CATEGORY_LABELS: Record<string, string> = {

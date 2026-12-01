@@ -4,7 +4,7 @@ import { prisma } from "@nirman/db";
 import { getCompany, toNum, getEmployeeAccessScope, scopeWhere } from "@/lib/server";
 import { PrintToolbar } from "@/components/print/print-button";
 import { PrintHeader } from "@/components/print/print-header";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate } from "@/lib/print-utils";
 
 /**
  * Appointment Letter — a formal letter of appointment issued after the

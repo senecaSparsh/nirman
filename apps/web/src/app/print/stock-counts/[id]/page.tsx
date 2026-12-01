@@ -4,7 +4,7 @@ import { PrintHeader } from "@/components/print/print-header";
 import { prisma } from "@nirman/db";
 import { scopeWhere,  toNum, getCompany, getUserPermissions, assertScopeAllows } from "@/lib/server";
 import { PERM } from "@/lib/roles";
-import { formatNumber, formatDate, formatEnumLabel } from "@/lib/utils";
+import { formatNumber, formatDate, formatEnumLabel } from "@/lib/print-utils";
 import { notFound } from "next/navigation";
 
 export const dynamic = "force-dynamic";

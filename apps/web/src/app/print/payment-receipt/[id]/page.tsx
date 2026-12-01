@@ -6,7 +6,7 @@ import { getPortalCustomer } from "@/lib/portal-auth";
 import { toNum, getCompany, getUserPermissions, scopeWhere } from "@/lib/server";
 import { PERM } from "@/lib/roles";
 import { amountInWords } from "@nirman/services";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate } from "@/lib/print-utils";
 import { notFound } from "next/navigation";
 
 type AssetPaymentSummary = { id: string; paymentDate: Date; mode: string; reference: string | null; amount: unknown; interestAmount?: unknown; status?: string; chequeStatus?: string | null };

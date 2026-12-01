@@ -7,7 +7,7 @@ import { PERM } from "@/lib/roles";
 import { amountInWords, splitGst, getStateCodeFromGstin } from "@nirman/services";
 import Decimal from "decimal.js";
 import { INDIAN_STATES } from "@/lib/indian-states";
-import {formatCurrency, formatNumber} from "@/lib/utils";
+import {formatCurrency, formatNumber} from "@/lib/print-utils";
 import { notFound } from "next/navigation";
 
 /**

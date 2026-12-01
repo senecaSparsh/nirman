@@ -7,7 +7,7 @@ import { PERM } from "@/lib/roles";
 import { PrintToolbar } from "@/components/print/print-button";
 import { PrintHeader } from "@/components/print/print-header";
 import { buildUpiLink, upiQrDataUrl } from "@/lib/upi";
-import { formatCurrency, formatDate, ordinal } from "@/lib/utils";
+import { formatCurrency, formatDate, ordinal } from "@/lib/print-utils";
 import { amountInWords, computeLateInterest, LATE_INTEREST_RATE } from "@nirman/services";
 
 /**
