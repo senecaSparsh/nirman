@@ -90,7 +90,7 @@ export function SupplierPaymentFormDialog({
   const selectedSupplier = suppliers.find((s) => s.id === supplierId);
   const parsedAmount = Number(amount) || 0;
   const parsedTds = Number(tdsAmount) || 0;
-  const _netPaid = parsedAmount - parsedTds;
+  const netPaid = parsedAmount - parsedTds;
 
   // Failed-inspection warn — the supplier can be paid even with rejected
   // material on the gate (warn-not-block); the flag keeps the risk visible.
@@ -359,6 +359,15 @@ export function SupplierPaymentFormDialog({
             </Field>
           </div>
         </div>
+
+        {parsedAmount > 0 && parsedTds > 0 && (
+          <div className="rounded-md border border-border bg-muted/40 px-3 py-2 text-caption text-muted-foreground">
+            <span className="font-medium text-foreground tnum">{formatCurrency(parsedAmount)}</span> settles
+            the supplier balance — <span className="font-medium tnum">{formatCurrency(netPaid)}</span> cash
+            goes out, <span className="font-medium tnum">{formatCurrency(parsedTds)}</span> TDS is deposited
+            with the government against the supplier&apos;s PAN.
+          </div>
+        )}
 
         <Field label="Notes">
           <textarea aria-label="Optional notes"
