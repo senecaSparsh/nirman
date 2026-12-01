@@ -46,7 +46,7 @@ export function NoAccess({
           ) : (
             <>
               {" "}
-              An owner or administrator can grant it from Settings → Users
+              An owner or administrator can grant it from Settings → Team
               {permission ? (
                 <>
                   {" "}
