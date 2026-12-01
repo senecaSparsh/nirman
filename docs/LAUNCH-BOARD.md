@@ -64,6 +64,19 @@ Owner directive: no discrimination — anything one surface does, the other must
 
 **Methodology note for future parity work**: use `resolveTarget(path, "", true)` over `DESKTOP_ROUTES` for hard gaps and cross-check mobile coverage contextually before building — most candidates dissolve. 15 initial hard-gap candidates reduced to 4 real ones.
 
+## Owner-transcript fidelity verification (2026-12-01)
+
+Read the raw owner interviews (Alpha Road 1-5, Amoria Cafe) and verified the attendance vision end-to-end live, since it is the owner's signature feature. Verbatim owner requirements vs implementation:
+
+- **"No hardware, phone GPS only"** — implemented: self check-in captures navigator.geolocation with high accuracy; worker cannot type a location manually (owner: "the location should not be in his hands")
+- **"Enrolled with a reporting location"** — implemented: Employee.reportingLocationId + activeProjectId captured in the enrollment UI; self-check-in resolves project via activeProjectId then reportingLocation.projectId fallback chain
+- **"Field staff mark from anywhere, senior approves legitimacy"** — implemented: off-site check-ins record PRESENT but flag offSiteReview for HR approval; geoFenceOk=false without approval computes RED
+- **"Red/yellow/green — catches office time-pass"** — implemented in hr.ts computeAttendanceTier with exact owner semantics: RED absent, YELLOW at-location-but-DPR-unapproved, GREEN at-location+DPR-approved. Verified live: Yash Saxena GPS check-in 10:59am + DPR two-tier-approved same day → tier renders green "Clear" in the History view (TIER column, friendly labels rather than raw color names)
+- **"DPR auto-pulls attendance times"** — implemented: mobile DPR form autoPullAttendance on project select
+- **5 attendance codes + overtime** — implemented: P/A/H/OT/L/LT/PL/NPL all present in the marking grid
+
+**Systemic scratch-seed gap documented (fourth instance)**: demo field employees are never fully provisioned — UserScope rows, ProjectAssignment rows, activeProjectId, and reportingLocationId are all absent in scratch, making the entire field workflow undemoable out-of-the-box. All four corrected manually for Yash Saxena/Godrej Park this session. The seed script should provision at least one fully-assigned field employee per demo project — this is now the highest-value seed fix.
+
 ## Real-auth permissions pass (continued session, same day)
 
 First-ever valid test of role-based access. Discovered `AUTH_BYPASS=true` had been silently overriding every session with an OWNER-tier identity — all prior "role" testing actually ran as owner. Flipped it off and re-verified with genuine per-role sessions.
