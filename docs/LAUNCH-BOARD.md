@@ -64,6 +64,34 @@ Owner directive: no discrimination — anything one surface does, the other must
 
 **Methodology note for future parity work**: use `resolveTarget(path, "", true)` over `DESKTOP_ROUTES` for hard gaps and cross-check mobile coverage contextually before building — most candidates dissolve. 15 initial hard-gap candidates reduced to 4 real ones.
 
+## Print-document visual verification (2026-12-01)
+
+First visual pass over the money-facing print documents (PO, sale invoice,
+sale statement, gate pass, goods receipt) with a real authenticated session.
+The document design itself is print-quality — letterhead with GSTIN, Indian
+amount-in-words, signature blocks, payment history embedded in the allotment
+letter. Two real defects found and fixed:
+
+- **Compact currency leaked onto legal documents** — a PO totalling Rs 81,090
+  printed "Rs 81.1K" (a rounding ambiguity contradicting its own
+  amount-in-words line). Root cause: the compact/detailed user preference is
+  a screen preference but formatCurrency applied it everywhere. Fixed by
+  print-utils (detailed default) across all 28 print modules + ALS-level
+  forcing in both print layouts. Verified: exact figures in every cookie
+  state, Indian digit grouping throughout.
+- **Cancelled-sale documents carried no cancellation mark** — a cancelled
+  sale's allotment letter printed as if live. Both sale print documents now
+  carry a prominent red CANCELLED banner (historical-record copy). Verified
+  visually on SL-20261201-0001.
+
+**Open investigation — currency ALS propagation**: probing revealed
+server-rendered output ignores the nirman-currency-mode cookie entirely
+(always compact). The root-layout runWithCurrencyMode pattern appears not
+to propagate into nested server components through the Flight serializer.
+Print pages are immune now (explicit mode), but non-print server pages
+never honor the detailed preference server-side. Needs a careful look at
+how the ALS context is established per request — possibly vestigial.
+
 ## Owner-transcript fidelity verification (2026-12-01)
 
 Read the raw owner interviews (Alpha Road 1-5, Amoria Cafe) and verified the attendance vision end-to-end live, since it is the owner's signature feature. Verbatim owner requirements vs implementation:
