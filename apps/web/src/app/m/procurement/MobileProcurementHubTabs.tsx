@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { ClipboardList, FileText, Truck, Undo2 } from "lucide-react";
+import { ClipboardList, FileText, PackageCheck, Truck, Undo2 } from "lucide-react";
 import { useTabParam } from "@/lib/use-tab-param";
 import { MobileFab } from "@/components/mobile/v2/scaffold";
 import { MobileFabModal } from "@/components/mobile/v2/fab-modal";
@@ -11,6 +11,7 @@ import { MobileProcurementList, type ProcurementListItem, type DirectPurchaseLis
 import { MobileRequisitionsList, type RequisitionListItem } from "../requisitions/MobileRequisitionsList";
 import { MobileQuotationsList, type QuotationListItem } from "../quotations/MobileQuotationsList";
 import { MobileSupplierReturnsList, type SupplierReturnItem } from "../supplier-returns/MobileSupplierReturnsList";
+import { MobileGoodsReceiptsList, type GoodsReceiptListItem } from "./MobileGoodsReceiptsList";
 import type { MobileColumnSpec } from "@/components/mobile/v2/export-share-bar";
 import { formatCurrency } from "@/lib/utils";
 import { MobileNewRequisitionClient } from "../requisitions/new/MobileNewRequisitionClient";
@@ -18,7 +19,7 @@ import MobileNewProcurementClient from "./new/MobileNewProcurementClient";
 import MobileNewSupplierReturnClient from "../supplier-returns/new/MobileNewSupplierReturnClient";
 import { MobileNewQuotationClient } from "../quotations/new/MobileNewQuotationClient";
 
-const TABS = ["indents", "quotations", "pos", "returns"] as const;
+const TABS = ["indents", "quotations", "pos", "receipts", "returns"] as const;
 type TabValue = (typeof TABS)[number];
 
 type QuotationCatalog = {
@@ -96,6 +97,7 @@ export function MobileProcurementHubTabs({
   poFormData,
 
   returnItems,
+  receiptItems,
   returnCanCreate,
   returnTotalValue,
   returnPendingCount,
@@ -132,6 +134,7 @@ export function MobileProcurementHubTabs({
   poFormData: PoFormData;
 
   returnItems: SupplierReturnItem[];
+  receiptItems: GoodsReceiptListItem[];
   returnCanCreate: boolean;
   returnTotalValue: number;
   returnPendingCount: number;
@@ -196,6 +199,7 @@ export function MobileProcurementHubTabs({
     { value: "indents", label: "Indents", icon: ClipboardList, count: indentItems.length },
     { value: "quotations", label: "Quotations", icon: FileText, count: quotationItems.length },
     { value: "pos", label: "POs", icon: Truck, count: poItems.length },
+    { value: "receipts", label: "Receipts", icon: PackageCheck, count: receiptItems.length },
     { value: "returns", label: "Returns", icon: Undo2, count: returnItems.length },
   ];
 
@@ -270,6 +274,10 @@ export function MobileProcurementHubTabs({
             <MobileFab onClick={(e) => openForm("pos", e)} label="New purchase order" isOpen={showForm === "pos"} />
           )}
         </>
+      )}
+
+      {tab === "receipts" && (
+        <MobileGoodsReceiptsList items={receiptItems} />
       )}
 
       {tab === "returns" && (

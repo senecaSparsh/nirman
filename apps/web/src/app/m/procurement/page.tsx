@@ -123,6 +123,20 @@ export default function MobileProcurementPage() {
             supplier: { select: { name: true } },
             lines: { select: { qty: true, unitCost: true } }}});
 
+        // ── Goods-receipts archive — the cross-PO receiving history. Desktop
+        //    has /goods-receipts as a standalone surface; on mobile it lives
+        //    here as a hub tab so a storekeeper can find a challan without
+        //    remembering which PO it came against. ──
+        const goodsReceipts = await prisma.goodsReceipt.findMany({
+          where: { purchaseOrder: { companyId: { in: groupCompanyIds } } },
+          orderBy: { receiptDate: "desc" },
+          take: 100,
+          include: {
+            purchaseOrder: { select: { id: true, poNumber: true, supplier: { select: { name: true } } } },
+            location: { select: { name: true } },
+            receivedBy: { select: { name: true } },
+            lines: { select: { id: true } }}});
+
         // ── POs serialization ──
         const poHasMore = pos.length > BATCH_SIZE;
         const poBatch = poHasMore ? pos.slice(0, BATCH_SIZE) : pos;
@@ -294,6 +308,18 @@ export default function MobileProcurementPage() {
           supplierName: r.supplier.name,
           totalValue: r.lines.reduce((s, l) => s + toNum(l.qty) * toNum(l.unitCost), 0)}));
 
+        const receiptItems = goodsReceipts.map((g) => ({
+          id: g.id,
+          purchaseOrderId: g.purchaseOrder.id,
+          poNumber: g.purchaseOrder.poNumber,
+          supplierName: g.purchaseOrder.supplier.name,
+          locationName: g.location.name,
+          receiptDate: g.receiptDate.toISOString(),
+          inspectionStatus: g.inspectionStatus,
+          challanNumber: g.challanNumber,
+          lineCount: g.lines.length,
+          receivedByName: g.receivedBy?.name ?? null}));
+
         const returnExportColumns: MobileColumnSpec[] = [
           { key: "returnNumber", label: "Return #" },
           { key: "supplierName", label: "Supplier" },
@@ -357,6 +383,7 @@ export default function MobileProcurementPage() {
             poDirectPurchaseExportRows={directPurchaseItems as unknown as Record<string, unknown>[]}
             poFormData={poFormData}
             returnItems={returnItems}
+            receiptItems={receiptItems}
             returnCanCreate={canCreate}
             returnTotalValue={returnTotalValue}
             returnPendingCount={returnDraft.length + returnSubmitted.length}
