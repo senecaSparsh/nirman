@@ -24,6 +24,20 @@
 - **Instant feedback now reaches a human.** Reports were stored silently — the exact reason customers use WhatsApp. FEEDBACK_SUBMITTED now emits through the notification bus: immediate bell + push to the company's OWNER/ADMIN and every DEVELOPER, submitter excluded. Verified live end-to-end.
 - **Performance spot-check (dev, warm, small DB):** core list APIs 34–100ms, pages 350–780ms TTFB, notification bell 30–80ms. No measurable regression locally; production measurement still needs SSH access (timed out today).
 
+## Verified 2026-12-01
+
+Desktop deep-interaction pass with real auth (the bypass was masking identity — see AGENTS.md "Local databases and auth mode"):
+
+- **Supplier payment write path** verified end-to-end: missing/negative amounts rejected 400; over-payment beyond the supplier's outstanding balance rejected with the corrective guidance ("Use a linked PO payment or adjust the amount"); a real ₹400 UPI write landed with payment number, mode, reference and ACTIVE status correct. Schema carries TDS section/amount, net-paid computation and a void lifecycle.
+- **Stock adjust flow is triple-defended**: client blocks over-removal before submit ("Cannot remove X: only Y available at this location"), the service re-checks inside a serializable transaction, success toast reports the new balance. Remove-mode values at MAC automatically — correct inventory accounting.
+- **Expense write path**: 201 write with correct attribution (Vardaan Kumar) after the auth fix, DRAFT status correct for the approval workflow. Validation rejects empty/negative payloads. Cross-company project reference correctly 404s — tenant isolation holding under real auth.
+- **Expense form is compliance-grade**: full CGST/SGST/IGST split capture, TDS amount + section, payee fallback when not a vendor, draft-first workflow.
+- **The "Manish Kumar login anomaly" from 2026-11-30 fully explained**: not credentials, not racing resets — the middleware auth rate limit (10/IP/min covering bootstrap+sign-in+demo-login; one one-click login consumes 4-5). The limiter was invisible while AUTH_BYPASS=true because bypass skips it entirely.
+- Seed repair in scratch: Anurag Garg restored to PROJECT_DIRECTOR (was corrupted to FINANCE_HEAD in rotation_test; seed intent per onboard-srg-team.mjs). Demo-login personas now correct.
+- Cross-company inventory tab exists at group level (stock-hub CrossCompanyTab) — the mobile/desktop valuation divergence explanation confirmed as designed scoping.
+
+Honestly open: permission-denial matrix (only now testable with correct identity); desktop approval write as the correct role; My Company ghost workspace — the bypass-era fallback company holding most of the data visible in the training videos; real-auth testing happens in SRG REALCON instead.
+
 ## Verified 2026-11-30
 
 Walked the app as each role with a camera running — 21 workflow training videos in `~/Downloads/nirman-training-videos/` (README inside indexes them per role). Fixes shipped while walking, all typechecked and most verified live in-browser before commit:
