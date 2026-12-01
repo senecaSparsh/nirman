@@ -64,6 +64,21 @@ Owner directive: no discrimination — anything one surface does, the other must
 
 **Methodology note for future parity work**: use `resolveTarget(path, "", true)` over `DESKTOP_ROUTES` for hard gaps and cross-check mobile coverage contextually before building — most candidates dissolve. 15 initial hard-gap candidates reduced to 4 real ones.
 
+## Comparative-quote engine — full loop verified live (2026-12-01)
+
+The owner's strongest, most-repeated requirement verified end-to-end with
+real data in scratch: RFQ QR-261109-0001 (auto-created from indent
+approval) → 3 supplier quotes seeded through the real API → engine
+auto-computed cheapestQuoteId + Rs 1,708 savings → state machine advanced
+OPEN → QUOTES_COLLECTED → winner selected → approve (200) → convertedPo
+auto-generated: PO-20261201-0001 for Rs 41,536 (= 100 x Rs 352 + 18% GST,
+exact). Validation depth exceeds the spec: WhatsApp/verbal quotes require
+a source-note audit trail, ex-works quotes require buyer-transport cost
+(like-for-like enforcement), delivery terms mandatory, and the quoteLine
+schema carries full landed-cost components (packing/freight/loading/
+insurance/handling/buyer-transport per unit). Scratch now permanently
+carries a 3-way comparison fixture for future sessions.
+
 ## Print-document visual verification (2026-12-01)
 
 First visual pass over the money-facing print documents (PO, sale invoice,
