@@ -643,6 +643,7 @@ export {
   type VehicleType,
   type VehicleTripInput,
   type CreateVehicleInput,
+  checkVehicleComplianceExpiry,
 } from "./vehicle";
 
 // Alerts & Reporting — low-stock, aging, NRV write-downs, lease expiry, EOQ
