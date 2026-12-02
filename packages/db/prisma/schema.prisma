@@ -1488,6 +1488,11 @@ model Vehicle {
   permitValidTill     DateTime?
   pucValidTill        DateTime?
   driverLicenseTill   DateTime?
+  // Fuel-variance baseline — km/litre this vehicle normally returns.
+  // Diesel siphoning is invisible without an expected-vs-actual reference;
+  // once a baseline exists, a falling trip-level kmpl surfaces in the
+  // reminders sweep instead of leaking 3-5 litres a day unnoticed.
+  kmplBaseline        Decimal?  @db.Decimal(6, 2)
   companyId       String
   company         Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
   tripCount       Int       @default(0) // auto-incremented on each trip

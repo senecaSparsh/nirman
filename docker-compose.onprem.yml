@@ -1,0 +1,115 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Nirman Inventory OS — ON-PREMISE APPLIANCE compose
+#
+# The hand-it-over deployment: everything the business needs on one office
+# machine, no cloud bills, no per-message SaaS fees, no server-maintenance
+# contract. One command to install, one command to update.
+#
+#   Install:  docker compose -f docker-compose.onprem.yml up -d
+#   Update:   git pull && docker compose -f docker-compose.onprem.yml up -d --build
+#   Backup:   automatic — the backup service dumps Postgres nightly into
+#             ./pgbackups (copy that folder to a USB drive weekly)
+#
+# What runs on the machine:
+#   web      — the application (migrations + seed automatic on start)
+#   db       — PostgreSQL 16, data in a docker volume
+#   backup   — nightly pg_dump sidecar
+#   ollama   — free local OCR vision model (llava) so document/DPR scanning
+#              never touches a paid API. First start downloads the model
+#              once (~4.5 GB); after that it runs fully offline.
+#
+# After install, open http://<office-machine-ip>:3000, sign in, and in
+# Settings → Integrations → OCR set baseUrl to http://ollama:11434/v1 —
+# the wizard text there walks through it.
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-nirman_inventory}
+      POSTGRES_USER: ${POSTGRES_USER:-nirman}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env before first start}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-nirman}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      # LAN-facing so every office phone/PC reaches it — bind 127.0.0.1
+      # instead if the machine itself is the only terminal.
+      - "${WEB_PORT:-3000}:3000"
+    environment:
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-nirman}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-nirman_inventory}?connection_limit=5&pool_timeout=10"
+      AUTH_BYPASS: "false"
+      NODE_ENV: production
+    volumes:
+      - uploads:/app/storage/uploads
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-nirman}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-nirman_inventory}
+    volumes:
+      - ./pgbackups:/backups
+      - ./scripts/backup.sh:/backup.sh:ro
+    # Nightly dump at 2am, keep 14 days — the office machine's clock is the
+    # schedule, no external dependency.
+    command: >
+      sh -c "while true; do
+        sleep_until=$$(date -d 'tomorrow 02:00' +%s 2>/dev/null || echo $$(($$(date +%s) + 86400)));
+        now=$$(date +%s); sleep $$(( sleep_until > now ? sleep_until - now : 60 ));
+        pg_dump | gzip > /backups/nirman-$$(date +%Y%m%d).sql.gz;
+        ls -t /backups/nirman-*.sql.gz | tail -n +15 | xargs -r rm;
+      done"
+
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes:
+      - ollama-models:/root/.ollama
+    # First-boot model pull: llava vision model for OCR. Runs once in the
+    # background; OCR calls simply retry until the model is warm.
+    entrypoint: >
+      sh -c "ollama serve & sleep 5;
+      (ollama pull llava:7b || ollama pull llava) &
+      wait"
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+volumes:
+  pgdata:
+  uploads:
+  ollama-models:
