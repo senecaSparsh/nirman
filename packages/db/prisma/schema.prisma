@@ -1525,6 +1525,11 @@ model VehicleTrip {
   driverName      String?
   driverPhone     String?
   transporterName String?
+  // Fuel-variance raw material — odometer at trip end and diesel drawn for
+  // the trip. Without these two numbers there is no expected-vs-actual
+  // reference, and siphoned fuel is invisible by construction.
+  odometerKm        Decimal?       @db.Decimal(10, 1)
+  fuelIssuedLitres  Decimal?       @db.Decimal(8, 2)
   // Photos of the vehicle + goods for this trip
   photos          Json? // array of { url, fileName }
   timestamp       DateTime       @default(now())

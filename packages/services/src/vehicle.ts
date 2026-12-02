@@ -320,3 +320,93 @@ export async function checkVehicleComplianceExpiry(daysAhead = 30): Promise<{
   }
   return { checked: vehicles.length, expiring, notified };
 }
+
+/**
+ * Daily cron sweep — fuel-variance detection. Compares each vehicle's
+ * realised km/litre (odometer delta ÷ fuel drawn, rolling over recent trips)
+ * against its own baseline. Diesel siphoning is the most normalised theft
+ * in Indian construction precisely because no expected-vs-actual reference
+ * exists; once the baseline exists, the variance surfaces instead of the
+ * driver. Visibility, not policing — a falling number ends the practice.
+ */
+export async function checkFuelVariance(): Promise<{
+  checked: number;
+  flagged: number;
+  notified: number;
+}> {
+  const { sendNotification } = await import("./notifications");
+  const { NotificationEventType } = await import("./notification-event-bus");
+
+  const vehicles = await prisma.vehicle.findMany({
+    where: { deletedAt: null, kmplBaseline: { not: null } },
+    select: { id: true, vehicleNumber: true, companyId: true, kmplBaseline: true },
+  });
+
+  let checked = 0;
+  let flagged = 0;
+  let notified = 0;
+  for (const v of vehicles) {
+    // Trips that carry both numbers, oldest first, so consecutive odometer
+    // deltas can be paired with the fuel drawn on the later trip.
+    const trips = await prisma.vehicleTrip.findMany({
+      where: { vehicleId: v.id, odometerKm: { not: null }, fuelIssuedLitres: { not: null, gt: 0 } },
+      orderBy: { timestamp: "asc" },
+      take: 30,
+      select: { odometerKm: true, fuelIssuedLitres: true },
+    });
+    if (trips.length < 2) continue;
+    checked += 1;
+
+    let distance = 0;
+    let fuel = 0;
+    for (let i = 1; i < trips.length; i++) {
+      const delta = Number(trips[i]!.odometerKm) - Number(trips[i - 1]!.odometerKm);
+      // Odometer resets/replacements produce negative deltas — skip those pairs
+      // rather than corrupting the rolling average with nonsense.
+      if (delta > 0 && delta < 2000) {
+        distance += delta;
+        fuel += Number(trips[i]!.fuelIssuedLitres);
+      }
+    }
+    if (fuel <= 0 || distance <= 0) continue;
+    const realisedKmpl = distance / fuel;
+    const baseline = Number(v.kmplBaseline);
+    // 20% tolerance — load, terrain and idle time legitimately move the
+    // number; below 80% of baseline is the theft/leak/mechanical-fault zone.
+    if (realisedKmpl >= baseline * 0.8) continue;
+    flagged += 1;
+
+    const now = new Date();
+    const recent = await prisma.notificationLog.findFirst({
+      where: {
+        companyId: v.companyId,
+        eventType: NotificationEventType.FUEL_VARIANCE_FLAGGED,
+        createdAt: { gte: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000) },
+        metadata: { path: ["vehicleId"], equals: v.id },
+      },
+      select: { id: true },
+    });
+    if (recent) continue;
+
+    const recipients = await prisma.user.findMany({
+      where: { companyId: v.companyId, role: { in: ["OWNER", "ADMIN"] } },
+      select: { id: true, name: true },
+    });
+    const message = `Vehicle ${v.vehicleNumber} is returning ${realisedKmpl.toFixed(1)} km/l against its ${baseline} km/l baseline (${Math.round((1 - realisedKmpl / baseline) * 100)}% below). Over ${Math.round(distance)} km that is roughly ${(fuel - distance / baseline).toFixed(1)} litres unaccounted. Check for fuel pilferage, a fuel-system leak, or a fault dragging mileage.`;
+    for (const r of recipients) {
+      await sendNotification({
+        companyId: v.companyId,
+        eventType: NotificationEventType.FUEL_VARIANCE_FLAGGED,
+        channel: "IN_APP",
+        recipient: r.id,
+        recipientName: r.name,
+        subject: `Fuel variance — ${v.vehicleNumber} at ${realisedKmpl.toFixed(1)} km/l vs ${baseline} baseline`,
+        message,
+        userId: r.id,
+        metadata: { vehicleId: v.id },
+      });
+      notified += 1;
+    }
+  }
+  return { checked, flagged, notified };
+}
