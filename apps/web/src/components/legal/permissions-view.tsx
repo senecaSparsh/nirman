@@ -6,10 +6,10 @@ import Link from "next/link";
 import {
   ShieldCheck, CheckCircle2, Clock, AlertTriangle, XCircle,
   RefreshCw, Download, FileText, MapPin, Building2,
-  Filter, Search,
+  Search,
 } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
-import { Input } from "@/components/ui/input";
+import { Input, Select } from "@/components/ui/input";
 import { formatCurrency, formatDate, cn } from "@/lib/utils";
 import {
   LEGAL_DOC_FLOW_MAP, STAGE_LABELS, STAGE_ORDER,
@@ -213,7 +213,7 @@ export function PermissionsView({ docs, canManage }: { docs: PermissionRow[]; ca
           value={contextFilter}
           onChange={setContextFilter}
           options={[
-            { value: "ALL", label: "Land + Project" },
+            { value: "ALL", label: "All Land + Projects" },
             { value: "LAND", label: "Land" },
             { value: "PROJECT", label: "Project" },
           ]}
@@ -388,19 +388,19 @@ function FilterSelect({
   onChange: (v: string) => void;
   options: { value: string; label: string }[];
 }) {
+  // Shared Select primitive — the platform arrow is suppressed there, so the
+  // single chevron is the only glyph (a hand-rolled overlay used to collide
+  // with the native dropdown arrow, rendering as a broken double-icon).
   return (
-    <div className="relative">
-      <select
-        aria-label={label}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="h-9 rounded-md border border-border bg-card pl-3 pr-7 text-caption text-foreground transition-colors hover:border-border-strong focus:outline-none focus:ring-2 focus:ring-brand/20"
-      >
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>{o.label}</option>
-        ))}
-      </select>
-      <Filter className="pointer-events-none absolute right-2 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground" />
-    </div>
+    <Select
+      aria-label={label}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className="w-auto"
+    >
+      {options.map((o) => (
+        <option key={o.value} value={o.value}>{o.label}</option>
+      ))}
+    </Select>
   );
 }
