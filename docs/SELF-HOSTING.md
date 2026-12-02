@@ -9,7 +9,23 @@ Any always-on office machine — a ₹25,000 mini-PC is enough for a 50-user
 company: 4 cores, 8 GB RAM (16 GB comfortable — the OCR model wants ~5 GB),
 120 GB SSD, one Ethernet port. No GPU required; OCR runs on CPU, just slower.
 
-## Install (once, ~20 minutes, mostly downloads)
+## Install — one command
+
+Copy this folder onto the machine, then:
+
+    sh install.sh
+
+That is the whole install. The script checks Docker (and says the one line
+that fixes it if missing), generates the database password itself, builds
+and starts everything, waits for the system to answer, and prints the one
+address to open — `http://<machine-ip>:3000`. First run downloads images
+and the OCR model; that is minutes of the machine working, not you.
+
+Everything after that is already automatic — nightly backups, offline OCR,
+restart-on-reboot. The only optional step, once ever, whenever convenient:
+
+    sh setup-offsite-backup.sh   — encrypted backups to free cloud storage
+    sh update.sh                 — the only update command, ever
 
 1. Install Docker on the machine (docker.com — one installer on Windows/Mac,
    one command on Ubuntu).
