@@ -4,7 +4,7 @@ import { prisma } from "@nirman/db";
 import { sendRentDueReminders, sendPaymentDueReminders, processDueEscalations, checkMilestonePayments, processPendingNotifications, generateDueRentSchedules, markOverdueRentPayments, generateDueRecurringExpenses, checkExpiringLegalDocs, checkExpiringEmploymentTerms, checkExpiringEmployeeDocs, checkDueSupplierInvoices,
   checkStaleTransfers,
   checkApprovalBacklog,
-  checkReraValidity, checkOverdueCapas, checkStaleStockCounts, checkEquipmentMaintenanceDue, checkRateContractExpiry, checkStatutoryDeadlines } from "@nirman/services";
+  checkReraValidity, checkOverdueCapas, checkStaleStockCounts, checkEquipmentMaintenanceDue, checkRateContractExpiry, checkStatutoryDeadlines, checkVehicleComplianceExpiry } from "@nirman/services";
 import { apiHandler, json } from "@/lib/server";
 
 /**
@@ -69,7 +69,7 @@ export const POST = apiHandler(async (req: NextRequest) => {
   }
 
   // 2-6. Run remaining sweeps in parallel
-  const [escalations, rentSchedule, rentReminders, saleReminders, notifications, recurringExpenses, legalDocs, employmentTerms, employeeDocs, supplierInvoices, overdueCapas, staleStockCounts, equipmentMaintenance, staleTransfers, approvalBacklog, reraValidity, rateContracts, statutoryDue] = await Promise.all([
+  const [escalations, rentSchedule, rentReminders, saleReminders, notifications, recurringExpenses, legalDocs, employmentTerms, employeeDocs, supplierInvoices, overdueCapas, staleStockCounts, equipmentMaintenance, staleTransfers, approvalBacklog, reraValidity, rateContracts, statutoryDue, vehicleCompliance] = await Promise.all([
     sweep("escalations", { checked: 0, escalated: 0, failed: 0 }, () => processDueEscalations()),
     sweep("rentSchedule", { checked: 0, created: 0 }, () => generateDueRentSchedules()),
     // Flip freshly-past dues to OVERDUE before reminding — the reminder sweep
@@ -118,6 +118,9 @@ export const POST = apiHandler(async (req: NextRequest) => {
     // missing them accrues interest automatically, so unremitted
     // payable balances must surface as reminders before the deadline.
     sweep("statutoryDue", { checked: 0, due: 0, notified: 0 }, () => checkStatutoryDeadlines()),
+    // Vehicle insurance/fitness/permit/PUC/driver-license validity — the
+    // silent-expiry exposures discovered otherwise only through the loss.
+    sweep("vehicleCompliance", { checked: 0, expiring: 0, notified: 0 }, () => checkVehicleComplianceExpiry(30)),
   ]);
 
   return json({
@@ -145,5 +148,6 @@ export const POST = apiHandler(async (req: NextRequest) => {
     reraValidity,
     rateContracts,
     statutoryDue,
+    vehicleCompliance,
   });
 }, { skipSession: true, rateLimit: false });

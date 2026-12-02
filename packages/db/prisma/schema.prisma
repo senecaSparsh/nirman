@@ -1478,6 +1478,16 @@ model Vehicle {
   driverName      String?
   driverPhone     String?
   transporterName String? // for third-party transport
+  // Compliance validity — the silent-expiry exposures. An accident in a
+  // vehicle with lapsed insurance is an uninsured loss; a lapsed fitness
+  // certificate is a fine at every RTO checkpoint; a driver with an
+  // expired license makes the company vicariously liable. NULL means
+  // unknown/not-applicable (unregistered equipment like cycles/porters).
+  insuranceValidTill  DateTime?
+  fitnessValidTill    DateTime?
+  permitValidTill     DateTime?
+  pucValidTill        DateTime?
+  driverLicenseTill   DateTime?
   companyId       String
   company         Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
   tripCount       Int       @default(0) // auto-incremented on each trip

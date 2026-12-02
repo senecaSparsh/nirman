@@ -152,6 +152,7 @@ export enum NotificationEventType {
 
   // Legal / Compliance (1)
   LEGAL_DOC_EXPIRING = "LEGAL_DOC_EXPIRING",
+  VEHICLE_COMPLIANCE_EXPIRING = "VEHICLE_COMPLIANCE_EXPIRING",
 
   // Tasks (3)
   TASK_ASSIGNED = "TASK_ASSIGNED",
@@ -273,6 +274,7 @@ export const EVENT_URGENCY: Record<NotificationEventType, NotificationUrgency> =
 
   // Legal / Compliance
   [NotificationEventType.LEGAL_DOC_EXPIRING]: "IMMEDIATE",
+  [NotificationEventType.VEHICLE_COMPLIANCE_EXPIRING]: "IMMEDIATE",
 
   // Tasks — a personal assignment ping; the assignee should hear now, not
   // in a digest (the work may be due today). Completion/blocked close the
