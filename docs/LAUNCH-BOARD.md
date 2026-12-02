@@ -87,6 +87,27 @@ Owner directive: no discrimination — anything one surface does, the other must
   stale "need N more" countdown — winner auto-rejects losers, so active count
   dropped to 1 post-approval. Now shows "3 quotes received — winner selected".
 
+## Tenancy, RA-billing, customer portal verified live (2026-12-02)
+
+- **Tenancy depth**: escalation engine verified in real data — baseRent
+  25,000 vs monthlyRent 26,250 = exact 5% escalation; 45-day rent-free
+  fit-out, security deposit, SAC codes, informal-draft-before-agreement
+  chain, 11-year lease terms. Both tenancy print documents render exact
+  figures post print-fix.
+- **RA-bill math textbook-exact**: gross 120,000, retention 6,000 (5%),
+  TDS 2,400 (2% u/s 194C), net payable 111,600 — contractor billing
+  computations precise, cumulativeGross tracking across bills.
+- **Customer portal end-to-end**: phone+OTP auth (rate-limited correctly —
+  discovered when probes tripped it), customer resolution, sales feed.
+  DEFECT FIXED: cancelled sales vanished from the portal — a customer who
+  paid and was refunded saw nothing. Now includes CANCELLED with status
+  exposure + deliberate red badge. Verified live: customer sees both
+  cancelled sales with payment trails (SL-20261201-0001 paid 4L,
+  SAL-20261029-0001 paid 5K). 6/6 route tests green.
+- **Scratch safety confirmed**: all session writes verified in
+  nirman_rotation_test, live ledger nirman_inventory untouched (count=0
+  cross-check).
+
 ## Approval chains + CRM + notifications verified live (2026-12-01, contd. 2)
 
 - **Indent approval**: PATCH action=approve 200, status APPROVED, and the
