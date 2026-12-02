@@ -137,6 +137,20 @@ Owner directive: no discrimination — anything one surface does, the other must
   fails / 2 warns). The remaining GL-inventory drift needs the
   accountant-signed equity plug — deliberately out of scope for automation.
 
+## Bank-SMS payment matching verified end-to-end (2026-12-02)
+
+- Realistic HDFC UPI credit SMS (Rs 177.20) parsed and **auto-matched to
+  material sale MS-20261025-0307 exact outstanding** — payment record
+  created automatically, sale flipped to PAID with no human step.
+- **Duplicate guard**: reposting the identical SMS flagged duplicate:true,
+  no double posting — the money-safety property.
+- **Unmatched honesty**: a ₹45,000 NEFT with no matching receivable stayed
+  UNMATCHED with a clear reason rather than forcing a wrong application —
+  correct conservative behavior for money.
+- Architecture confirmed: per-device ingest tokens (revocable in Settings),
+  intake endpoint accepts single or batched messages, manual-paste path
+  runs the identical parser+matcher as device intake.
+
 ## Approval chains + CRM + notifications verified live (2026-12-01, contd. 2)
 
 - **Indent approval**: PATCH action=approve 200, status APPROVED, and the
