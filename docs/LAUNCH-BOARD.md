@@ -108,6 +108,35 @@ Owner directive: no discrimination — anything one surface does, the other must
   nirman_rotation_test, live ledger nirman_inventory untouched (count=0
   cross-check).
 
+## Full workflow harness green + live-ledger incident repaired (2026-12-02)
+
+- **INCIDENT (caused, detected, cleaned, root-fixed)**: the
+  verify-workflows scripts hardcoded `-d nirman_inventory` in their psql
+  helpers, ignoring DATABASE_URL (the live variant computed it, then never
+  used it). A harness run wrote ~93 fixture rows into the near-live ledger
+  while every transition check false-failed reading the wrong database.
+  Detected within minutes from the failure pattern, inventoried by the
+  harness's vfy-id prefix across all 28 touched tables, deleted in FK-safe
+  order inside one transaction (0 rows remain — verified). Both scripts now
+  derive the database from DATABASE_URL and hard-refuse nirman_inventory.
+  Committed in 6cbf7ca3.
+- **85/85 harness checks green** against rotation_test — every state
+  machine end-to-end: DPR chain, MB verify/approve, tenancy
+  activate→schedule→escalate→terminate, advances, gate passes, transfers,
+  change orders, hazards, incidents, NCR→CAPA, safety, PO mutations, work
+  orders, sale cancel/update, equipment, payroll guard, cheque clear/bounce,
+  leave overlap guard.
+- **Opening-stock path verified live** — material adjust-stock API posts
+  ADJUSTMENT_IN with mandatory reason, MAC recalculates (warehouse qty
+  450→549, MAC 41.43).
+- **RA-bill retention proven leak-free in code** — retention increments
+  only at approval; approved bills cannot be rejected; the only decrement
+  is full release. The ₹625 scratch discrepancy is a fixture artifact.
+- **Repair loop verified**: post-harness repair-books-dev.sh restores
+  tie-outs to the documented baseline (20 pass / 2 known fixture-artifact
+  fails / 2 warns). The remaining GL-inventory drift needs the
+  accountant-signed equity plug — deliberately out of scope for automation.
+
 ## Approval chains + CRM + notifications verified live (2026-12-01, contd. 2)
 
 - **Indent approval**: PATCH action=approve 200, status APPROVED, and the
