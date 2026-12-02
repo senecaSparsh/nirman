@@ -151,6 +151,24 @@ Owner directive: no discrimination — anything one surface does, the other must
   intake endpoint accepts single or batched messages, manual-paste path
   runs the identical parser+matcher as device intake.
 
+## Bank-reference audit trail + GST compliance verified (2026-12-02)
+
+- **DEFECT FIXED — UPI/UTR reference dropped on auto-matched SMS payments**:
+  the parser extracted the reference and manual matching stored it, but the
+  auto-match path never threaded it through — automated payments (exactly
+  where money moves without human eyes) had NULL references. matchPayment
+  now carries the ref to every auto-create site. Verified live: exact-amount
+  SMS matched, payment carries referenceNo 776655443322. 25/25 parser
+  tests green (4fa78e27).
+- **GST report verified architecturally sound**: GL-sourced (account 2100),
+  ITC-vs-output separation correct, credit carryforward math correct
+  (input 16.0K − output 140 → credit 15.9K). Service-created material
+  sales post Cr Output GST with entity linkage (gl-posting.ts:1038).
+  The apparent output-vs-operational gap in scratch is fixture provenance —
+  raw-SQL seeded sales never posted GL, same class as the documented
+  inventory drift. Real sales post correctly; books-health tie-outs guard
+  production.
+
 ## Approval chains + CRM + notifications verified live (2026-12-01, contd. 2)
 
 - **Indent approval**: PATCH action=approve 200, status APPROVED, and the
