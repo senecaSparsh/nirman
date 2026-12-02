@@ -292,6 +292,7 @@ export async function ingestSms(
       input.companyId,
       parsed.amount!,
       parsed.counterparty,
+      parsed.upiRef,
     );
   } catch (err) {
     await prisma.bankSms.update({
@@ -362,6 +363,7 @@ export async function matchPayment(
   companyId: string,
   amount: Decimal,
   counterparty: string | null,
+  upiRef?: string | null,
 ): Promise<MatchResult> {
   // Strategy: look for outstanding payments that match the exact amount.
   // We check asset sales, material sales, and tenancies in order.
@@ -414,6 +416,7 @@ export async function matchPayment(
           paymentDate: new Date(),
           mode: "BANK",
           status: "RECEIVED",
+          reference: upiRef ?? undefined,
         },
       });
       // Post GL: Dr Cash, Cr Accounts Receivable (post-completion)
@@ -547,6 +550,7 @@ export async function matchPayment(
             paymentDate: new Date(),
             mode: "BANK",
             status: "RECEIVED",
+            reference: upiRef ?? undefined,
           },
         });
         if (sale.saleStage === "COMPLETED") {
@@ -682,6 +686,7 @@ export async function matchPayment(
           paymentDate: new Date(),
           dueDate: new Date(),
           mode: "BANK",
+          reference: upiRef ?? undefined,
           status: "RECEIVED",
         },
       });
@@ -781,6 +786,7 @@ export async function matchPayment(
           amount,
           paymentDate: new Date(),
           paymentMode: "BANK",
+          referenceNo: upiRef ?? undefined,
         },
       });
       // Post GL: Dr Cash, Cr Accounts Receivable
