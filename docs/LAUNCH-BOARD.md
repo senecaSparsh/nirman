@@ -170,6 +170,22 @@ Owner directive: no discrimination — anything one surface does, the other must
   password, health-wait, prints the one URL), setup-offsite-backup.sh
   (verifies the encrypted remote exists before enabling), update.sh.
 
+## Projects-page crash — schema drift found + healed (2026-12-02)
+
+- **User-reported crash**: /projects error-boundary with Error ID. Traced
+  through the ErrorLog table — `EscrowWithdrawal.certifiedCumulativeLimit`
+  missing in rotation_test. Schema changes reach nirman_inventory via
+  `prisma db push` (packages/db/.env) but the scratch databases only get
+  columns when someone remembers to mirror them. Fixed all three:
+  rotation_test (1 column), nirman_inventory_test (9 operations incl.
+  missing SaleStatus enum values PARTIALLY_RETURNED/RETURNED and
+  OPENING_BALANCE movement type — the service suite was silently testing
+  against a stale schema), live ledger verified already clean.
+- **Detection method that works**: `npx prisma migrate diff --from-url
+<db> --to-schema-datamodel prisma/schema.prisma --script` — emits the
+  exact missing DDL. 0 diff = healthy. Run this before trusting any
+  verification evidence on a scratch DB.
+
 ## Bank-reference audit trail + GST compliance verified (2026-12-02)
 
 - **DEFECT FIXED — UPI/UTR reference dropped on auto-matched SMS payments**:
