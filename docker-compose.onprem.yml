@@ -125,14 +125,24 @@ services:
       RCLONE_CONFIG: /config/rclone.conf
     entrypoint: >
       sh -c "echo 'Run: rclone config — create remote, then create crypt remote named offsite-crypt wrapping it. Then: docker compose -f docker-compose.onprem.yml --profile offsite up -d' && rclone config"
-    # Nightly dump at 2am, keep 14 days — the office machine's clock is the
-    # schedule, no external dependency.
+    # Nightly dump at 2am, keep 14 days. Portable arithmetic only — busybox
+    # date cannot parse GNU strings like 'tomorrow 02:00', so seconds-until-
+    # 2am is computed from the current clock. A backup also runs IMMEDIATELY
+    # at container start: an install-day disaster must not mean zero backups.
     command: >
-      sh -c "while true; do
-        sleep_until=$$(date -d 'tomorrow 02:00' +%s 2>/dev/null || echo $$(($$(date +%s) + 86400)));
-        now=$$(date +%s); sleep $$(( sleep_until > now ? sleep_until - now : 60 ));
-        pg_dump | gzip > /backups/nirman-$$(date +%Y%m%d).sql.gz;
+      sh -c "backup() {
+        pg_dump | gzip > /backups/nirman-$$(date +%Y%m%d-%H%M).sql.gz &&
         ls -t /backups/nirman-*.sql.gz | tail -n +15 | xargs -r rm;
+      };
+      backup;
+      while true; do
+        now_h=$$(date +%H); now_m=$$(date +%M); now_s=$$(date +%S);
+        secs_today=$(( (10#$$now_h * 3600) + (10#$$now_m * 60) + 10#$$now_s ));
+        target=$(( 2 * 3600 ));
+        if [ $$secs_today -lt $$target ]; then wait_s=$(( target - secs_today ));
+        else wait_s=$(( 86400 - secs_today + target )); fi;
+        sleep $$wait_s;
+        backup;
       done"
 
   ollama:
