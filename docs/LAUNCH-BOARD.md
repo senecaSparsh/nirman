@@ -151,6 +151,25 @@ Owner directive: no discrimination — anything one surface does, the other must
   intake endpoint accepts single or batched messages, manual-paste path
   runs the identical parser+matcher as device intake.
 
+## Vehicle-compliance sweep verified live + appliance backup loop fixed (2026-12-02)
+
+- **Vehicle-compliance cron TESTED end-to-end** (closing the untested-gap
+  ledger item): seeded vehicle UP80 BT 2231 with insurance expiring in 12
+  days + fitness lapsed 3 days ago; the sweep fired checked:1 expiring:1
+  notified:2 — correct severity escalation ("LAPSED" because fitness
+  already expired), correct per-document detail ("Insurance expires in 13
+  day(s); Fitness certificate EXPIRED 2 day(s) ago"), and the weekly
+  de-dup verified (re-run notified:0). The HTTP cron path itself needs
+  CRON_SECRET configured in dev — the service logic is what's proven.
+- **Backup-loop bugs found by testing, not review**: GNU-only date syntax
+  Alpine can't parse (silent wrong-schedule forever) and zero backups in
+  the first 24h after install. Rewritten with arithmetic verified correct
+  at four times of day, immediate first backup at container start,
+  timestamped filenames. Compose-escaping verified in rendered output.
+- **Zero-friction appliance scripts**: install.sh (self-generating
+  password, health-wait, prints the one URL), setup-offsite-backup.sh
+  (verifies the encrypted remote exists before enabling), update.sh.
+
 ## Bank-reference audit trail + GST compliance verified (2026-12-02)
 
 - **DEFECT FIXED — UPI/UTR reference dropped on auto-matched SMS payments**:
