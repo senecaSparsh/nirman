@@ -62,6 +62,19 @@ describe("GET /api/portal/sales", () => {
     expect(body.sales).toHaveLength(0);
   });
 
+  it("queries both ACTIVE and CANCELLED sales so the customer's refund trail stays visible", async () => {
+    await GET(makeRequest("/api/portal/sales"), {});
+    const call = mockPrisma().assetSale!.findMany.mock.calls[0]?.[0] as { where?: { status?: unknown } };
+    expect(call?.where?.status).toEqual({ in: ["ACTIVE", "CANCELLED"] });
+  });
+
+  it("exposes the sale status so cancelled history can be badged", async () => {
+    mockPrisma().assetSale!.findMany.mockResolvedValue([prismaSale({ id: "sale-cx", status: "CANCELLED" })]);
+    const res = await GET(makeRequest("/api/portal/sales"), {});
+    const body = await getJson<{ sales: Array<{ id: string; status: string }> }>(res);
+    expect(body.sales[0]?.status).toBe("CANCELLED");
+  });
+
   it("returns sales with computed payment progress", async () => {
     mockPrisma().assetSale!.findMany.mockResolvedValue([prismaSale()]);
     const res = await GET(makeRequest("/api/portal/sales"), {});

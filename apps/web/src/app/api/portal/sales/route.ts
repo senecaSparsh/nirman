@@ -19,7 +19,12 @@ export const GET = apiHandler(async (_req: NextRequest) => {
     });
 
     const sales = await prisma.assetSale.findMany({
-      where: { customerId: customer.id, status: "ACTIVE" },
+      // Cancelled sales stay visible: the customer paid real money into
+      // them and was refunded — that trail is theirs, and a portal that
+      // hides it invites exactly the "where is proof of my payment and
+      // refund" dispute it exists to prevent. Active first, then cancelled
+      // history, both badged by the status field below.
+      where: { customerId: customer.id, status: { in: ["ACTIVE", "CANCELLED"] } },
       take: 200,
       include: {
         project: { select: { id: true, name: true } },
@@ -46,6 +51,7 @@ export const GET = apiHandler(async (_req: NextRequest) => {
           saleNumber: s.saleNumber,
           saleDate: s.saleDate.toISOString(),
           saleStage: s.saleStage,
+          status: s.status,
           assetType: s.assetType,
           projectName: s.project?.name ?? "—",
           unitLabel: s.assetType === "LAND"
