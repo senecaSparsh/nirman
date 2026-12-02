@@ -15,6 +15,7 @@ interface PortalSale {
   saleNumber: string;
   saleDate: string;
   saleStage: string;
+  status: string;
   assetType: string;
   projectName: string;
   unitLabel: string;
@@ -53,7 +54,9 @@ function fmtDate(d: string) {
   return new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 }
 
+const STAGE_LABELS_WITH_CANCEL: Record<string, string> = { CANCELLED: "Cancelled" };
 const STAGE_LABELS: Record<string, string> = {
+  ...STAGE_LABELS_WITH_CANCEL,
   BOOKED: "Booked",
   BBA_SIGNED: "BBA Signed",
   PAYMENTS: "Payments In Progress",
@@ -62,6 +65,7 @@ const STAGE_LABELS: Record<string, string> = {
 };
 
 const STAGE_COLORS: Record<string, string> = {
+  CANCELLED: "#dc2626",
   BOOKED: "#3b82f6",
   BBA_SIGNED: "#8b5cf6",
   PAYMENTS: "#f59e0b",
@@ -189,9 +193,9 @@ export function PortalDashboard({ customer }: { customer: PortalCustomer }) {
                     <span className="font-semibold text-slate-900">{sale.unitLabel}</span>
                     <span
                       className="portal-badge"
-                      style={{ background: `${STAGE_COLORS[sale.saleStage] ?? "#64748b"}15`, color: STAGE_COLORS[sale.saleStage] ?? "#64748b" }}
+                      style={{ background: `${STAGE_COLORS[sale.status === "CANCELLED" ? "CANCELLED" : sale.saleStage] ?? "#64748b"}15`, color: STAGE_COLORS[sale.status === "CANCELLED" ? "CANCELLED" : sale.saleStage] ?? "#64748b" }}
                     >
-                      {STAGE_LABELS[sale.saleStage] ?? sale.saleStage}
+                      {sale.status === "CANCELLED" ? "Cancelled" : (STAGE_LABELS[sale.saleStage] ?? sale.saleStage)}
                     </span>
                   </div>
                   <p className="mt-0.5 text-xs text-slate-500">
