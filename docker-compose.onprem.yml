@@ -82,6 +82,49 @@ services:
     volumes:
       - ./pgbackups:/backups
       - ./scripts/backup.sh:/backup.sh:ro
+
+  # ── Offsite replication — the "machine dies / server moves" answer ────────
+  # Copies every nightly dump ENCRYPTED to free-tier cloud storage. Machine
+  # theft, fire, disk death, server migration — the worst case is yesterday's
+  # data, recoverable in minutes on any new machine.
+  #
+  # One-time setup (5 minutes):
+  #   docker compose -f docker-compose.onprem.yml run --rm offsite-setup
+  #   — walks through picking a provider. Free tiers that fit an ERP for years:
+  #     Backblaze B2 (10 GB free), Cloudflare R2 (10 GB free), Google Drive
+  #     (15 GB free with any Gmail). Encryption password is YOURS — the cloud
+  #     provider sees only ciphertext.
+  offsite:
+    image: rclone/rclone:latest
+    restart: unless-stopped
+    profiles: ["offsite"]
+    volumes:
+      - ./pgbackups:/backups:ro
+      - rclone-config:/config
+    environment:
+      RCLONE_CONFIG: /config/rclone.conf
+    # Sync hourly, encrypted remote must be named "offsite-crypt" by setup.
+    # --checksum so interrupted pushes resume cleanly on flaky office internet.
+    entrypoint: >
+      sh -c "while true; do
+        rclone sync /backups offsite-crypt:nirman-backups --checksum --fast-list 2>&1 | tail -1;
+        sleep 3600;
+      done"
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+  offsite-setup:
+    image: rclone/rclone:latest
+    profiles: ["offsite"]
+    volumes:
+      - rclone-config:/config
+    environment:
+      RCLONE_CONFIG: /config/rclone.conf
+    entrypoint: >
+      sh -c "echo 'Run: rclone config — create remote, then create crypt remote named offsite-crypt wrapping it. Then: docker compose -f docker-compose.onprem.yml --profile offsite up -d' && rclone config"
     # Nightly dump at 2am, keep 14 days — the office machine's clock is the
     # schedule, no external dependency.
     command: >
@@ -113,3 +156,4 @@ volumes:
   pgdata:
   uploads:
   ollama-models:
+  rclone-config:

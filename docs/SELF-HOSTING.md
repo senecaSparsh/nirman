@@ -38,6 +38,23 @@ company: 4 cores, 8 GB RAM (16 GB comfortable — the OCR model wants ~5 GB),
 - Internet dependency — everything above works on the office LAN even when
   the internet is down, except external SMS/WhatsApp delivery itself.
 
+## Data safety — the "no matter what" model
+
+Data loss has already happened twice on server moves. The design answer is
+layers — each one covers a different way things go wrong:
+
+| What goes wrong                          | What protects you                                                                                                                                                                                                                                                                                                  |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Machine dies, is stolen, burns down      | **Offsite encrypted replication** — every nightly backup is pushed encrypted to free cloud storage (B2/R2/Drive free tiers fit years of ERP data). Worst case: yesterday's data, restored in minutes on any new machine. The cloud provider sees only ciphertext — the encryption password never leaves the office |
+| Server migration / moving offices        | **In-product export/import** — Settings → Backup & Restore downloads the complete company as one file; the new machine imports it. No SSH, no database knowledge, no scripts. This is the click-driven answer to how both previous losses happened                                                                 |
+| Bad update or accidental deletion        | **Nightly dumps kept 14 days locally** — any day in the last two weeks is restorable                                                                                                                                                                                                                               |
+| Backup files that silently can't restore | Restore drill — restore into a scratch database quarterly and open it. A backup you have never restored is a hope, not a backup                                                                                                                                                                                    |
+
+One-time offsite setup (5 minutes, once ever):
+`docker compose -f docker-compose.onprem.yml run --rm offsite-setup` —
+pick a provider, then `docker compose -f docker-compose.onprem.yml --profile offsite up -d`.
+After that it is fully automatic forever.
+
 ## The honest maintenance burden
 
 Weekly: copy the backup folder to USB (2 minutes). Monthly: run the update
