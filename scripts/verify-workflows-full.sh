@@ -11,7 +11,15 @@ set -u
 if [ "${VERIFY_WRITES_SRG_GL:-0}" != "1" ]; then echo "refusing to run: each pass posts fictitious sales, equipment disposals and advances into SRG REALCON's books. Set VERIFY_WRITES_SRG_GL=1 to run it anyway."; exit 2; fi
 BASE="${BASE:-http://localhost:3000}"
 JAR="${COOKIE_JAR:-/tmp/nirman-cookies.txt}"
-P() { psql -h localhost -d nirman_inventory -tAc "$1" 2>/dev/null | tr -d ' '; }
+# Target database comes from DATABASE_URL — never silently the live ledger.
+# A previous version hardcoded nirman_inventory here; running the harness then
+# wrote ~93 fixture rows into SRG REALCON's real books while every transition
+# check read them back as "failures". Refuse that database outright: point
+# DATABASE_URL at a scratch copy (nirman_rotation_test) instead.
+DB_URL="${DATABASE_URL:-postgresql://localhost:5432/nirman_inventory}"
+DB_NAME=$(printf '%s' "$DB_URL" | sed -E 's|.*/([^/?]+).*|\1|')
+if [ "$DB_NAME" = "nirman_inventory" ]; then echo "refusing to run: target database is the live ledger nirman_inventory. Set DATABASE_URL to a scratch database (e.g. postgresql://localhost:5432/nirman_rotation_test)."; exit 2; fi
+P() { psql -h localhost -d "$DB_NAME" -tAc "$1" 2>/dev/null | tr -d ' '; }
 C="cmtv3x4t50000vlp0b23vdtxe"                      # SRG REALCON
 PROJ="cmtwhwzer000pvlt3cth8e8qo"                   # apex center
 SUP="cmv0q7nhr005yvlt79m5jwk7q"                  # Apex Steel Traders
