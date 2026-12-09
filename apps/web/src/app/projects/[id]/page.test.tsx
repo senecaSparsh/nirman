@@ -38,6 +38,7 @@ import { ProjectDetailContent } from "./content";
 describe("ProjectDetailPage (ProjectDetailContent)", () => {
   beforeEach(() => {
     setSessionUser({ role: "OWNER" });
+    mockPrisma().escrowWithdrawal!.aggregate.mockResolvedValue({ _sum: { amount: null } });
   });
 
   it("renders ProjectHub with project data", async () => {

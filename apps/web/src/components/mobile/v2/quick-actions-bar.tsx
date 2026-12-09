@@ -119,6 +119,11 @@ interface QuickActionsBarProps {
    *  to the module (e.g., the persona home dashboard uses the "site" module
    *  catalog but lives at /m/home — URL-syncing would redirect to /m/site). */
   syncUrl?: boolean;
+  /** Query-string key for this nested tab strip. Defaults to `qa`, not the
+   *  page's primary `tab` key — hub pages such as Accounts already use `tab`
+   *  for Overview/Expenses/Payments, and writing quick-action values there
+   *  makes the page reject its own URL. */
+  urlParam?: string;
 }
 
 export function QuickActionsBar({
@@ -129,29 +134,30 @@ export function QuickActionsBar({
   extraActions = [],
   permissions,
   syncUrl = true,
+  urlParam = "qa",
 }: QuickActionsBarProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
   // ── Tab state (URL-synced when syncUrl is true, local-only otherwise) ──
-  const paramTab = searchParams.get("tab");
+  const paramTab = searchParams.get(urlParam);
   const defaultTabId = tabs[0]?.id ?? "";
   const initialTab = syncUrl && tabs.some((t) => t.id === paramTab) ? paramTab! : defaultTabId;
   const [activeTabId, setActiveTabId] = React.useState(initialTab);
 
   React.useEffect(() => {
     if (!syncUrl) return;
-    const t = searchParams.get("tab");
+    const t = searchParams.get(urlParam);
     setActiveTabId(tabs.some((tab) => tab.id === t) ? t! : defaultTabId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams]);
+  }, [searchParams, urlParam]);
 
   function selectTab(id: string) {
     setActiveTabId(id);
     if (!syncUrl) return;
     const params = new URLSearchParams(searchParams.toString());
-    if (id === defaultTabId) params.delete("tab");
-    else params.set("tab", id);
+    if (id === defaultTabId) params.delete(urlParam);
+    else params.set(urlParam, id);
     const qs = params.toString();
     router.replace(qs ? `/m/${module}?${qs}` : `/m/${module}`, { scroll: false });
   }

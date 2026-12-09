@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import {
   Wallet,
   RefreshCw,
@@ -43,15 +43,31 @@ import { MobileReseedAccountsButton } from "../books/gl/MobileReseedAccountsButt
  * expense claims, petty cash, supplier payments, receipts, and GL into
  * one tabbed page — same pattern as /m/stock.
  */
-export default function AccountsHomePage({
+export default async function AccountsHomePage({
   searchParams}: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const params = await searchParams;
+  const firstParam = (value: string | string[] | undefined) => Array.isArray(value) ? value[0] : value;
+  const tab = firstParam(params.tab);
+
+  // Earlier builds stored the nested quick-action Cash/Books selector in the
+  // page's primary `tab` key. Canonicalize those self-generated legacy URLs to
+  // `qa` before the hub validates `tab`; otherwise the app correctly but
+  // confusingly warns about a bad tab that it created itself.
+  if ((tab === "cash" || tab === "books") && firstParam(params.qa) == null) {
+    const qs = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) {
+      if (key === "tab" || value == null) continue;
+      for (const item of Array.isArray(value) ? value : [value]) qs.append(key, item);
+    }
+    qs.set("qa", tab);
+    redirect(`/m/accounts?${qs.toString()}`);
+  }
+
   return (
     <MobileHubPage perm={PERM.FINANCE_VIEW} what="accounts" permission="finance.view">
       {async ({ company, perms }) => {
-        const { tab } = await searchParams;
-
         // ── Permission flags for FABs ──
         const canCreateExpense = perms.includes(PERM.EXPENSE_CREATE);
         const canCreateProjectCost = perms.includes(PERM.FINANCE_MANAGE);

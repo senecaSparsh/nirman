@@ -48,8 +48,8 @@ export function MobileSalesHub({
   canCreate?: boolean;
   currentUserId?: string | null;
 }) {
-  // ?tab= is shared with the quick-actions bar's own sync — an unrelated
-  // value (e.g. ?tab=deals) must fall back to pipeline, so guard on read.
+  // ?tab= is the primary Pipeline/Collections view. Quick-action categories
+  // use ?qa= instead; unrelated or stale tab values must still fall back to pipeline.
   // useUrlFilter keeps the URL the source of truth on same-page client nav.
   const [tabParam, setTabParam] = useUrlFilter<string>("tab", "pipeline");
   const view: "pipeline" | "collections" = tabParam === "collections" ? "collections" : "pipeline";
