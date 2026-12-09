@@ -3,6 +3,7 @@ import { randomBytes } from "crypto";
 import { prisma } from "@nirman/db";
 import { jsonBody, apiHandler, getCompany, json, requirePermission } from "@/lib/server";
 import { PERM } from "@/lib/roles";
+import { hashSmsKey } from "@/lib/sms-keys";
 
 /**
  * GET /api/sms/keys — list this company's SMS-ingest device keys.
@@ -15,13 +16,13 @@ export const GET = apiHandler(async () => {
   const keys = await prisma.smsIngestToken.findMany({
     where: { companyId: company.id, revokedAt: null },
     orderBy: { createdAt: "desc" },
-    select: { id: true, label: true, token: true, lastUsedAt: true, createdAt: true },
+    select: { id: true, label: true, tokenHint: true, lastUsedAt: true, createdAt: true },
   });
   return json({
     keys: keys.map((k) => ({
       id: k.id,
       label: k.label,
-      masked: `…${k.token.slice(-4)}`,
+      masked: `…${k.tokenHint ?? ""}`,
       lastUsedAt: k.lastUsedAt?.toISOString() ?? null,
       createdAt: k.createdAt.toISOString(),
     })),
@@ -41,7 +42,7 @@ export const POST = apiHandler(async (req: NextRequest) => {
 
   const token = randomBytes(24).toString("hex");
   await prisma.smsIngestToken.create({
-    data: { companyId: company.id, token, label, createdById: user.id },
+    data: { companyId: company.id, tokenHash: hashSmsKey(token), tokenHint: token.slice(-4), label, createdById: user.id },
   });
   return json({ token, label }, { status: 201 });
 });

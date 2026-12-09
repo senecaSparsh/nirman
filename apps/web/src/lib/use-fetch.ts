@@ -79,6 +79,26 @@ function getServerCacheVersion() {
   return 0; // stable on the server — hydration-safe for useSyncExternalStore
 }
 
+/**
+ * Should a successful non-GET invalidate read caches? Telemetry is the
+ * exception: the Sentry tunnel POSTs to /monitoring on the same origin.
+ * Treating those as business writes makes every Sentry event revalidate
+ * every mounted useFetch/SWR key; the resulting 401s produce more Sentry
+ * events, which is an infinite network loop on the signed-out pages.
+ */
+export function shouldInvalidateReadCache(input: RequestInfo | URL): boolean {
+  try {
+    const url = typeof input === "string"
+      ? new URL(input, "http://nirman.local")
+      : input instanceof URL
+        ? input
+        : new URL(input.url);
+    return url.pathname !== "/monitoring" && !url.pathname.startsWith("/monitoring/");
+  } catch {
+    return true;
+  }
+}
+
 // The cache is keyed by URL only — not user/company — so a company switch
 // would briefly serve the previous tenant's data until revalidation.
 // Drop everything when the switch event fires. Sign-out needs no listener:
@@ -112,7 +132,7 @@ if (typeof window !== "undefined") {
           init?.method ??
           (args[0] instanceof Request ? args[0].method : "GET")
         ).toUpperCase();
-        if (method !== "GET" && method !== "HEAD" && res.ok) {
+        if (method !== "GET" && method !== "HEAD" && res.ok && shouldInvalidateReadCache(args[0])) {
           memoryCache.clear();
           bumpCacheVersion();
           // SWR holds its own client cache — revalidate every key so a
@@ -222,6 +242,9 @@ export function useFetch<T = unknown>(
   // Keep ref in sync for retry/poll callbacks
   useEffect(() => {
     fetchDataRef.current = fetchData;
+    return () => {
+      fetchDataRef.current = null;
+    };
   }, [fetchData]);
 
   useEffect(() => {

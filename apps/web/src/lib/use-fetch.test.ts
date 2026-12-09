@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { renderHook, act, waitFor } from "@testing-library/react";
-import { useFetch, clearFetchCache } from "./use-fetch";
+import { renderHook, act, waitFor, cleanup } from "@testing-library/react";
+import { useFetch, clearFetchCache, shouldInvalidateReadCache } from "./use-fetch";
 
 function mockResponse(body: unknown, init: { ok?: boolean; status?: number } = {}) {
   const ok = init.ok ?? true;
@@ -19,6 +19,7 @@ describe("useFetch", () => {
   });
 
   afterEach(() => {
+    cleanup();
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -243,6 +244,22 @@ describe("useFetch", () => {
     vi.useRealTimers();
   });
 
+  it("does not fire a pending network retry after unmount", async () => {
+    vi.useFakeTimers();
+    (globalThis.fetch as ReturnType<typeof vi.fn>).mockRejectedValue(new TypeError("Failed to fetch"));
+    const { unmount } = renderHook(() => useFetch("/api/retry-after-unmount"));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    unmount();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
   it("clearFetchCache(url) removes a single entry; clearFetchCache() clears all", async () => {
     (globalThis.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(mockResponse({}));
     const { result } = renderHook(() => useFetch("/api/cache"));
@@ -252,5 +269,11 @@ describe("useFetch", () => {
     // Should not throw.
     clearFetchCache("/api/cache");
     clearFetchCache();
+  });
+
+  it("does not treat Sentry tunnel posts as business writes", () => {
+    expect(shouldInvalidateReadCache("/monitoring?o=123&p=456")).toBe(false);
+    expect(shouldInvalidateReadCache("http://localhost:3000/monitoring?o=123")).toBe(false);
+    expect(shouldInvalidateReadCache("/api/expenses")).toBe(true);
   });
 });

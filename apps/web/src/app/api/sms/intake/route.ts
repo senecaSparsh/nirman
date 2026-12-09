@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { prisma } from "@nirman/db";
 import { ingestSmsBatch } from "@nirman/services";
 import { jsonBody, apiHandler, json } from "@/lib/server";
+import { hashSmsKey } from "@/lib/sms-keys";
 
 /**
  * POST /api/sms/intake — device-authenticated SMS intake for forwarder
@@ -24,7 +25,7 @@ export const POST = apiHandler(async (req: NextRequest) => {
   }
 
   const token = await prisma.smsIngestToken.findFirst({
-    where: { token: key, revokedAt: null },
+    where: { tokenHash: hashSmsKey(key), revokedAt: null },
     select: { id: true, companyId: true },
   });
   if (!token) {

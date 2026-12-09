@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { prisma } from "@nirman/db";
 import type { Prisma } from "@nirman/db";
+import { redactSecrets } from "./redact-secrets";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
@@ -2349,7 +2350,7 @@ async function auditSnapshot(res: Response): Promise<unknown> {
       }
       return v;
     };
-    return prune(parsed, 0);
+    return redactSecrets(prune(parsed, 0));
   } catch {
     return undefined;
   }

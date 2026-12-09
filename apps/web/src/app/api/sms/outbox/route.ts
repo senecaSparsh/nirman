@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@nirman/db";
 import { jsonBody, apiHandler, json } from "@/lib/server";
+import { hashSmsKey } from "@/lib/sms-keys";
 
 /**
  * SMS outbox — the device-key-authenticated pull queue that lets a
@@ -20,7 +21,7 @@ async function tokenFor(req: NextRequest) {
   const key = req.headers.get("x-sms-key") ?? new URL(req.url).searchParams.get("key");
   if (!key) return null;
   return prisma.smsIngestToken.findFirst({
-    where: { token: key, revokedAt: null },
+    where: { tokenHash: hashSmsKey(key), revokedAt: null },
     select: { id: true, companyId: true },
   });
 }

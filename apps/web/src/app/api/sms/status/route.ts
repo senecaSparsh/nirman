@@ -22,7 +22,7 @@ export const GET = apiHandler(async (_req: NextRequest) => {
     prisma.smsIngestToken.findMany({
       where: { companyId: company.id, revokedAt: null },
       orderBy: { createdAt: "desc" },
-      select: { id: true, label: true, token: true, lastUsedAt: true, createdAt: true },
+      select: { id: true, label: true, tokenHint: true, lastUsedAt: true, createdAt: true },
     }),
     prisma.smsOutbox.count({ where: { companyId: company.id, status: "QUEUED" } }),
     prisma.smsOutbox.count({ where: { companyId: company.id, status: "SENT" } }),
@@ -43,7 +43,7 @@ export const GET = apiHandler(async (_req: NextRequest) => {
   const deviceList = devices.map((d) => ({
     id: d.id,
     label: d.label,
-    masked: `…${d.token.slice(-4)}`,
+    masked: `…${d.tokenHint ?? ""}`,
     lastUsedAt: d.lastUsedAt?.toISOString() ?? null,
     createdAt: d.createdAt.toISOString(),
     live: !!d.lastUsedAt && d.lastUsedAt >= liveSince,

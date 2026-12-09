@@ -7215,7 +7215,9 @@ model BankSms {
 model SmsIngestToken {
   id          String    @id @default(cuid())
   companyId   String
-  token       String    @unique // 48-hex bearer key, shown once at creation
+  tokenHash   String?   @unique // SHA-256 of the 48-hex key; the key is shown once and never stored
+  tokenHint   String? // last 4 characters of the key, for display only
+  token       String?   @unique // legacy plaintext key; always NULL since migration 20261209230000
   label       String? // "Accounts phone", "Site 2 phone"
   lastUsedAt  DateTime?
   revokedAt   DateTime?

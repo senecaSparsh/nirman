@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { randomBytes } from "crypto";
 import { prisma } from "@nirman/db";
 import { jsonBody, apiHandler, getCompany, json, requireUser } from "@/lib/server";
+import { hashSmsKey } from "@/lib/sms-keys";
 
 /**
  * POST /api/sms/devices — self-registration for the Nirman mobile app.
@@ -23,7 +24,7 @@ export const POST = apiHandler(async (req: NextRequest) => {
 
   const token = randomBytes(24).toString("hex");
   await prisma.smsIngestToken.create({
-    data: { companyId: company.id, token, label, createdById: user.id },
+    data: { companyId: company.id, tokenHash: hashSmsKey(token), tokenHint: token.slice(-4), label, createdById: user.id },
   });
   return json({ key: token, label }, { status: 201 });
 });
