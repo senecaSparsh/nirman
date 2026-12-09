@@ -1,6 +1,7 @@
 import { randomUUID, createHash } from "node:crypto";
 import { mkdirSync, writeFileSync, readFileSync, existsSync, unlinkSync } from "node:fs";
 import { join, extname } from "node:path";
+import { recordingsDir } from "./storage-paths";
 
 /**
  * Recording storage helpers — manage audio recording files on the local
@@ -13,7 +14,7 @@ import { join, extname } from "node:path";
  * implementation would return an `s3://` URL instead.
  */
 
-const RECORDINGS_DIR = join(process.cwd(), "data", "recordings");
+const RECORDINGS_DIR = recordingsDir();
 
 /** Ensure the recordings directory exists. */
 function ensureDir(): void {

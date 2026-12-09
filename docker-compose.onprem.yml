@@ -60,8 +60,10 @@ services:
       DATABASE_URL: "postgresql://${POSTGRES_USER:-nirman}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-nirman_inventory}?connection_limit=5&pool_timeout=10"
       AUTH_BYPASS: "false"
       NODE_ENV: production
+      RECORDINGS_DIR: /app/storage/recordings
     volumes:
       - uploads:/app/storage/uploads
+      - recordings:/app/storage/recordings
     logging:
       driver: json-file
       options:
@@ -82,6 +84,8 @@ services:
     volumes:
       - ./pgbackups:/backups
       - ./scripts/backup.sh:/backup.sh:ro
+      - uploads:/uploads-src:ro
+      - recordings:/recordings-src:ro
 
   # ── Offsite replication — the "machine dies / server moves" answer ────────
   # Copies every nightly dump ENCRYPTED to free-tier cloud storage. Machine
@@ -165,5 +169,6 @@ services:
 volumes:
   pgdata:
   uploads:
+  recordings:
   ollama-models:
   rclone-config:

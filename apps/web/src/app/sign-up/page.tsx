@@ -28,6 +28,8 @@ export default function SignUpPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+  const [requiresSetupToken, setRequiresSetupToken] = useState(false);
+  const [setupToken, setSetupToken] = useState("");
 
   // Check if bootstrap is needed (database is empty)
   useEffect(() => {
@@ -35,6 +37,7 @@ export default function SignUpPage() {
       .then((r) => r.json())
       .then((data) => {
         setNeedsBootstrap(data.needsBootstrap === true);
+        setRequiresSetupToken(data.requiresSetupToken === true);
         setChecking(false);
         if (!data.needsBootstrap) {
           router.replace("/sign-in");
@@ -60,6 +63,7 @@ export default function SignUpPage() {
           ownerEmail: ownerEmail.trim().toLowerCase(),
           ownerPassword,
           companyName: companyName.trim(),
+          setupToken: setupToken.trim(),
         }),
       });
       const data = await res.json();
@@ -135,6 +139,24 @@ export default function SignUpPage() {
             onSubmit={handleSubmit}
             className="space-y-4 rounded-lg border border-border bg-card p-5 shadow-raised"
           >
+            {requiresSetupToken && (
+              <div>
+                <Label htmlFor="setupToken" className="mb-1.5 block">
+                  Setup code
+                </Label>
+                <Input
+                  id="setupToken"
+                  type="password"
+                  value={setupToken}
+                  onChange={(e) => setSetupToken(e.target.value)}
+                  placeholder="SETUP_TOKEN from the server settings"
+                  autoComplete="off"
+                  required
+                  disabled={loading}
+                />
+              </div>
+            )}
+
             <div>
               <Label htmlFor="companyName" className="mb-1.5 block">
                 Company Name

@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { timingSafeEqual } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
 import { prisma } from "@nirman/db";
 import { json } from "@/lib/server";
@@ -31,9 +32,15 @@ import { withSerializableTransaction, seedDefaultCategories, seedCompanyDefaults
  * GET /api/auth/bootstrap — check if first-owner setup is needed.
  * Returns { needsBootstrap: true } when the database has zero users.
  */
+function tokenMatches(given: string | undefined, expected: string) {
+  const a = Buffer.from(given ?? "");
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 export const GET = async () => {
   const userCount = await prisma.user.count();
-  return json({ needsBootstrap: userCount === 0 });
+  return json({ needsBootstrap: userCount === 0, requiresSetupToken: Boolean(process.env.SETUP_TOKEN) });
 };
 
 export const POST = async (req: NextRequest) => {
@@ -52,11 +59,19 @@ export const POST = async (req: NextRequest) => {
     ownerEmail?: string;
     ownerPassword?: string;
     companyName?: string;
+    setupToken?: string;
   };
   try {
     body = await req.json();
   } catch {
     return json({ error: "Invalid JSON body." }, { status: 400 });
+  }
+
+  // With SETUP_TOKEN set (any public deploy), only whoever holds it can claim the
+  // empty database. Without it, the first visitor to the URL becomes OWNER.
+  const setupToken = process.env.SETUP_TOKEN;
+  if (setupToken && !tokenMatches(body.setupToken, setupToken)) {
+    return json({ error: "Setup code is incorrect. Copy SETUP_TOKEN from the server's environment settings." }, { status: 403 });
   }
 
   const ownerName = body.ownerName?.trim();

@@ -18,6 +18,10 @@ try {
   rpId = "localhost";
 }
 
+// Extra origins a production install is reached on (e.g. a LAN IP alongside the
+// public domain). baseURL's own origin is always trusted by Better-Auth.
+const prodTrustedOrigins = (process.env.TRUSTED_ORIGINS ?? "").split(",").map((o) => o.trim()).filter(Boolean);
+
 export const auth = betterAuth({
   database: prismaAdapter(prisma, { provider: "postgresql" }),
   // Static baseURL — simplest and most reliable for single-domain deploys.
@@ -34,7 +38,7 @@ export const auth = betterAuth({
   // INVALID_ORIGIN. Trust localhost origins on common dev ports so local
   // QA/role-switching keeps working regardless of which port won.
   // Production keeps the strict default (baseURL only).
-  trustedOrigins: process.env.NODE_ENV === "production" ? undefined : [
+  trustedOrigins: process.env.NODE_ENV === "production" ? prodTrustedOrigins : [
     "http://localhost:3000",
     "http://localhost:3001",
     "http://localhost:3002",

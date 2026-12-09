@@ -106,7 +106,7 @@ FROM node:22-bookworm-slim AS runner
 # detection (eliminates the "failed to detect libssl/openssl version" warning),
 # and postgresql-client-16 (pg_dump) for the pre-migration database snapshot
 # the entrypoint takes before applying migrations.
-RUN apt-get update && apt-get install -y --no-install-recommends procps openssl ca-certificates wget \
+RUN apt-get update && apt-get install -y --no-install-recommends procps openssl ca-certificates wget curl \
     && install -d /usr/share/postgresql-common/pgdg \
     && wget -qO /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
     && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] http://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
@@ -147,7 +147,7 @@ COPY --from=builder --chown=nirman:nirman /app/packages/rbac/src ./packages/rbac
 
 # Persistent upload directory — Coolify mounts a volume here.
 # Files are stored outside public/ for auth-gated access (see /api/uploads).
-RUN mkdir -p /app/storage/uploads && chown -R nirman:nirman /app/storage
+RUN mkdir -p /app/storage/uploads /app/storage/recordings && chown -R nirman:nirman /app/storage
 
 # Entrypoint script: runs migrations + seed, then starts the recovery wrapper.
 COPY --chown=nirman:nirman apps/web/scripts/docker-entrypoint.sh ./apps/web/scripts/docker-entrypoint.sh
@@ -160,7 +160,8 @@ ENV NODE_ENV=production \
     TURBO_TELEMETRY_DISABLED=1 \
     PORT=3000 \
     HOSTNAME=0.0.0.0 \
-    UPLOAD_DIR=/app/storage/uploads
+    UPLOAD_DIR=/app/storage/uploads \
+    RECORDINGS_DIR=/app/storage/recordings
 
 EXPOSE 3000
 

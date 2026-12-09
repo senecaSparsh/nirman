@@ -34,6 +34,7 @@ export PGPASSWORD="${POSTGRES_PASSWORD:-changeme_please}"
 
 BACKUP_DIR="/backups"
 UPLOADS_SRC="/uploads-src"
+RECORDINGS_SRC="/recordings-src"
 RETENTION_DAYS="${RETENTION_DAYS:-14}"
 INTERVAL="${BACKUP_INTERVAL_SECONDS:-86400}"
 
@@ -41,7 +42,7 @@ echo "=== Nirman backup sidecar starting ==="
 echo "Target DB: $PGUSER@$PGHOST/$PGDATABASE  | retention: ${RETENTION_DAYS}d | interval: ${INTERVAL}s"
 [ -n "${RCLONE_REMOTE:-}" ] && echo "Off-site upload: $RCLONE_REMOTE" || echo "Off-site upload: disabled (set RCLONE_REMOTE to enable)"
 
-mkdir -p "$BACKUP_DIR/pg" "$BACKUP_DIR/uploads"
+mkdir -p "$BACKUP_DIR/pg" "$BACKUP_DIR/uploads" "$BACKUP_DIR/recordings"
 # Pre-deploy snapshots: the web entrypoint (running as uid 1001) pg_dumps here
 # before applying migrations. World-writable + sticky so nirman can write and
 # prune its own files inside this root-owned volume. Synced off-site too.
@@ -116,6 +117,17 @@ run_backup() {
     echo "[backup] FAIL tar: $(cat /tmp/tar.err)"
     status="fail"; notes="$notes uploads-failed;"
     rm -f "$up_out"
+  fi
+
+  # ── Call recordings archive ──
+  rec_out="$BACKUP_DIR/recordings/recordings-$ts.tgz"
+  if tar -czf "$rec_out" -C "$RECORDINGS_SRC" . 2>/tmp/tar.err; then
+    size=$(du -h "$rec_out" | cut -f1)
+    echo "[backup] OK   recordings → $rec_out ($size)"
+  else
+    echo "[backup] FAIL recordings tar: $(cat /tmp/tar.err)"
+    status="fail"; notes="$notes recordings-failed;"
+    rm -f "$rec_out"
   fi
 
   # ── Prune old backups ──

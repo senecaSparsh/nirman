@@ -123,16 +123,20 @@ services:
       TURBO_TELEMETRY_DISABLED: "1"
       # ── Upload directory (persistent volume) ──
       UPLOAD_DIR: /app/storage/uploads
+      RECORDINGS_DIR: /app/storage/recordings
       # ── Demo seed (FIRST DEPLOY ONLY) ──
       # Set to "true" on the first deploy to create demo company + users +
       # sample data. Then set back to "false" (or remove) — the demo seed
       # WIPES transactional data on every run, so leaving it enabled will
       # destroy user-entered data on each restart.
       SEED_DEMO_DATA: ${SEED_DEMO_DATA:-false}
+      # Owner's own stack only: provision SRG REALCON accounts on start (see docker-entrypoint.sh).
+      PROVISION_SRG: "true"
     volumes:
       # Uploaded files (cheque photos, BBA/ATS docs, legal docs, expense
       # receipts, call recordings) persist across deploys/restarts.
       - uploads:/app/storage/uploads
+      - recordings:/app/storage/recordings
       # Pre-migration pg_dump snapshots land here (see docker-entrypoint.sh).
       # Shared with the `backup` service — same volume, same retention story.
       - pgbackups:/backups
@@ -211,6 +215,7 @@ services:
       - ./apps/web/scripts/backup.sh:/backup.sh:ro
       - pgbackups:/backups
       - uploads:/uploads-src:ro
+      - recordings:/recordings-src:ro
     command: ["sh", "/backup.sh"]
 
   # ── Mail relay (platform email, zero company setup) ─────────────
@@ -240,6 +245,8 @@ volumes:
     # daily into pgbackups; also enable Coolify → db → Backups for off-VPS.
   uploads:
     # User-uploaded files — archived daily by the `backup` service too.
+  recordings:
+    # Call recordings (audio). Archived daily by the backup service with the uploads.
   pgbackups:
     # pg_dump + uploads archives (14-day retention). Copy off-VPS via
     # RCLONE_REMOTE env vars, Coolify volume backups, or VirtFusion snapshots.

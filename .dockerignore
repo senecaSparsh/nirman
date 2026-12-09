@@ -31,6 +31,8 @@ apps/web/playwright/.cache
 .env.*.local
 .env.bak
 .env.*.bak
+**/.env
+**/.env.*
 
 # Uploaded files — stored on a persistent volume at runtime, not in the image
 storage/

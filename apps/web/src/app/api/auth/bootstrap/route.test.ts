@@ -29,6 +29,18 @@ describe("GET /api/auth/bootstrap", () => {
     expect(body.needsBootstrap).toBe(true);
   });
 
+  it("advertises whether a setup code is required", async () => {
+    vi.stubEnv("SETUP_TOKEN", "setup-code-123");
+    try {
+      const body = await getJson<{ requiresSetupToken: boolean }>(await GET());
+      expect(body.requiresSetupToken).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    const body = await getJson<{ requiresSetupToken: boolean }>(await GET());
+    expect(body.requiresSetupToken).toBe(false);
+  });
+
   it("returns needsBootstrap: false when users already exist", async () => {
     mockPrisma().user!.count.mockResolvedValue(5);
     const res = await GET();
@@ -100,6 +112,18 @@ describe("POST /api/auth/bootstrap", () => {
       }),
     );
     expect(res.status).toBe(400);
+  });
+
+  it("requires the setup code when SETUP_TOKEN is set", async () => {
+    vi.stubEnv("SETUP_TOKEN", "setup-code-123");
+    try {
+      const body = { ownerName: "Test Owner", ownerEmail: "owner@test.com", ownerPassword: "password123", companyName: "Test Co" };
+      expect((await POST(makeRequest("/api/auth/bootstrap", { method: "POST", body }))).status).toBe(403);
+      expect((await POST(makeRequest("/api/auth/bootstrap", { method: "POST", body: { ...body, setupToken: "wrong-code" } }))).status).toBe(403);
+      expect((await POST(makeRequest("/api/auth/bootstrap", { method: "POST", body: { ...body, setupToken: "setup-code-123" } }))).status).toBe(200);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("returns 400 when companyName is too short", async () => {

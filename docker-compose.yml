@@ -84,6 +84,7 @@ services:
       TURBO_TELEMETRY_DISABLED: "1"
       # ── Upload directory (persistent volume) ──
       UPLOAD_DIR: /app/storage/uploads
+      RECORDINGS_DIR: /app/storage/recordings
       # ── Demo seed (FIRST DEPLOY ONLY) ──
       # Set to "true" on the first deploy to create demo company + users +
       # sample data. Then set back to "false" (or remove) — the demo seed
@@ -94,6 +95,7 @@ services:
       # Uploaded files (cheque photos, BBA/ATS docs, legal docs, expense
       # receipts, call recordings) persist across deploys/restarts.
       - uploads:/app/storage/uploads
+      - recordings:/app/storage/recordings
     healthcheck:
       # Liveness check — no DB query (returns 200 if the process is alive).
       # The start-with-recovery wrapper does its own deep health check
@@ -110,3 +112,5 @@ volumes:
     # volume backups, or run pg_dump via a cron container.
   uploads:
     # User-uploaded files — back up alongside pgdata.
+  recordings:
+    # Call recordings (audio) — back up alongside pgdata.

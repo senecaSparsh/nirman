@@ -1,21 +1,21 @@
 import { NextRequest } from "next/server";
 import { writeFile, unlink, mkdir, stat } from "node:fs/promises";
-import { join, isAbsolute } from "node:path";
+import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@nirman/db";
 import { apiHandler, getActingRole, getCompany, json, requirePermission, requireUser } from "@/lib/server";
 import { PERM } from "@/lib/roles";
 import { detectMimeType } from "@/lib/file-signature";
+import { MAX_UPLOAD_BYTES } from "@/lib/upload-limits";
+import { uploadDir } from "@/lib/storage-paths";
 
 // Files are stored OUTSIDE public/ so they are not served as static assets.
 // Access is mediated by GET /api/uploads/[id] which checks auth + company ownership.
 // Honor the UPLOAD_DIR env var (set in docker-compose.yml — VPS/Coolify mount
 // a persistent volume there). Hosts without a mounted volume get ephemeral
 // storage — uploads vanish on redeploy, so always mount UPLOAD_DIR.
-const UPLOAD_DIR = process.env.UPLOAD_DIR
-  ? (isAbsolute(process.env.UPLOAD_DIR) ? process.env.UPLOAD_DIR : join(process.cwd(), process.env.UPLOAD_DIR))
-  : join(process.cwd(), "storage", "uploads");
-const MAX_SIZE = 25 * 1024 * 1024; // 25 MB
+const UPLOAD_DIR = uploadDir();
+const MAX_SIZE = MAX_UPLOAD_BYTES;
 
 // Strict allow-list of MIME types. We do NOT allow:
 //   - application/octet-stream (catch-all that bypasses the allow-list)

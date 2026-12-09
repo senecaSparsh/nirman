@@ -3,6 +3,7 @@ import Decimal from "decimal.js";
 import { apiHandler, getCompany, json, requireEffectivePermission } from "@/lib/server";
 import { PERM } from "@/lib/roles";
 import { importBankStatement, ServiceError } from "@nirman/services";
+import { uploadTooLarge } from "@/lib/upload-limits";
 
 /**
  * POST /api/bank-statements/import — upload a bank/CC statement (CSV/TSV).
@@ -110,6 +111,7 @@ export const POST = apiHandler(async (req: NextRequest) => {
     const form = await req.formData();
     const file = form.get("file");
     if (!(file instanceof File)) throw new ServiceError("file field required", 400);
+    if (uploadTooLarge(file.size)) throw new ServiceError("Statement file is larger than 25 MB", 413);
     fileName = file.name || fileName;
     text = await file.text();
   } else {

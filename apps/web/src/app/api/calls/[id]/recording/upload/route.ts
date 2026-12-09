@@ -4,6 +4,7 @@ import { apiHandler, getCompany, json, requirePermission } from "@/lib/server";
 import { PERM } from "@/lib/roles";
 import { saveRecording } from "@/lib/recording-storage";
 import { logAction } from "@nirman/services";
+import { uploadTooLarge } from "@/lib/upload-limits";
 
 /**
  * POST /api/calls/[id]/recording/upload — upload a recording file for a
@@ -43,6 +44,9 @@ export const POST = apiHandler(async (req: NextRequest, { params }: { params: Pr
   const file = formData.get("file");
   if (!file || !(file instanceof File)) {
     return json({ error: "A 'file' field is required" }, { status: 400 });
+  }
+  if (uploadTooLarge(file.size)) {
+    return json({ error: "Recording is larger than 25 MB" }, { status: 413 });
   }
 
   // Determine format from the filename extension

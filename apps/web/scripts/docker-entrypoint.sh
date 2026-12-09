@@ -4,8 +4,8 @@
 #
 # Runs on every container start (including Coolify deploys / restarts):
 #   1. Prisma migrate deploy  — applies pending DB migrations (safe, ordered)
-#   2. SRG REALCON provisioning — idempotent: creates SRG REALCON company +
-#      7 team accounts on first run, silently skips on subsequent runs.
+#   2. SRG REALCON provisioning — only when PROVISION_SRG=true (the owner's own
+#      stack). Idempotent: creates SRG REALCON company + 7 team accounts once.
 #      This is the FIRST and ONLY data added to a clean production database.
 #   3. Production seed         — idempotent: chart of accounts for every
 #      company (runs AFTER provisioning so SRG REALCON gets its GL accounts)
@@ -33,6 +33,11 @@
 #   All three are safe to run on every deploy/restart.
 # ─────────────────────────────────────────────────────────────────────────────
 set -e
+
+# Worker role (Render background worker): same image, no migrations or server.
+if [ "${NIRMAN_ROLE:-web}" = "scheduler" ]; then
+  exec sh /app/apps/web/scripts/scheduler.sh
+fi
 
 echo ""
 echo "=== Nirman Inventory OS — Container Startup ==="
@@ -108,6 +113,7 @@ fi
 # sees SRG REALCON and seeds its GL accounts. The inverse order would leave
 # the company without a chart of accounts — the first expense approval or
 # GL posting would fail with "Chart of accounts is not seeded".
+if [ "${PROVISION_SRG:-false}" = "true" ]; then
 echo "── SRG REALCON user provisioning ──"
 cd /app/apps/web
 if ! node scripts/create-srg-users.mjs; then
@@ -129,6 +135,7 @@ if ! node scripts/create-srg-users.mjs; then
   echo ""
 else
   echo "✓ SRG provisioning check complete"
+fi
 fi
 echo ""
 
