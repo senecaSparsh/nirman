@@ -8,6 +8,7 @@ SET "tokenHash" = encode(sha256(convert_to("token", 'UTF8')), 'hex'),
     "tokenHint" = right("token", 4)
 WHERE "token" IS NOT NULL;
 
+-- nirman:accept-risk tokens are unique, so their SHA-256 hashes are unique and the backfill cannot create duplicates
 CREATE UNIQUE INDEX "SmsIngestToken_tokenHash_key" ON "SmsIngestToken" ("tokenHash");
 
 ALTER TABLE "SmsIngestToken" ALTER COLUMN "token" DROP NOT NULL;
