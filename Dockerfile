@@ -89,7 +89,10 @@ RUN pnpm --filter @nirman/db generate
 # and sets --max-old-space-size. Turbopack production builds have a known
 # "module factory is not available" bug with Prisma's `export *` pattern
 # (vercel/next.js#86132, #88534, #86714). Webpack is stable.
-RUN pnpm build
+# The auth guards need a secret while pages are collected. CI passes the same
+# placeholder. It exists only for this RUN, never in ENV, and nothing is signed
+# at build time. Runtime still requires the real secrets.
+RUN BETTER_AUTH_SECRET=build-placeholder-not-used-at-runtime DATABASE_URL=postgresql://placeholder@localhost:5432/placeholder pnpm build
 
 # NOTE: We intentionally do NOT run `pnpm prune --prod` here. The runtime
 # entrypoint needs `prisma` CLI (devDep — used by migrate-deploy.mjs) and
