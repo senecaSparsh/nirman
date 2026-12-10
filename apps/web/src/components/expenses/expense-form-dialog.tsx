@@ -1,4 +1,5 @@
 "use client";
+import { compressPhoto } from "@/lib/compress-photo";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -199,7 +200,7 @@ export function ExpenseFormDialog({
     setUploadingReceipt(true);
     try {
       const fd = new FormData();
-      fd.append("file", file);
+      fd.append("file", await compressPhoto(file), file.name);
       const res = await fetch("/api/uploads", { method: "POST", body: fd });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Upload failed");

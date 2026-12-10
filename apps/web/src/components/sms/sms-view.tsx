@@ -1,4 +1,5 @@
 "use client";
+import { compressPhoto } from "@/lib/compress-photo";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -340,7 +341,7 @@ function AutoForwardDialog({ open, onOpenChange, canManage }: { open: boolean; o
             <p className="text-micro font-medium text-success mb-1">Key created — copy it now, it won&apos;t be shown again</p>
             <div className="flex items-center gap-2">
               <code className="flex-1 break-all text-caption">{freshToken}</code>
-              <Button size="sm" variant="ghost" onClick={() => copy(freshToken)}>
+              <Button size="sm" variant="ghost" aria-label="Copy key" onClick={() => copy(freshToken)}>
                 <Copy className="h-3.5 w-3.5" />
               </Button>
             </div>
@@ -370,7 +371,7 @@ function AutoForwardDialog({ open, onOpenChange, canManage }: { open: boolean; o
           )}
           {canManage && (
             <div className="mt-2 flex gap-2">
-              <Input value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder="Label — e.g. Accounts phone" className="h-8 text-caption" />
+              <Input value={newLabel} onChange={(e) => setNewLabel(e.target.value)} aria-label="Device label" placeholder="Label — e.g. Accounts phone" className="h-8 text-caption" />
               <Button size="sm" disabled={creating} onClick={createKey}>
                 {creating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />} Key
               </Button>
@@ -706,7 +707,7 @@ function StatementImportDialog({
     setSaving(true);
     try {
       const form = new FormData();
-      form.append("file", file);
+      form.append("file", await compressPhoto(file), file.name);
       const res = await fetch("/api/bank-statements/import", { method: "POST", body: form });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Import failed");

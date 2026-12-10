@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { IndianRupee, Loader2, } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { compressPhoto } from "@/lib/compress-photo";
 import { Input, Select } from "@/components/ui/input";
 import { Field } from "@/components/field";
 import { SelectWithCreate } from "@/components/ui/select-with-create";
@@ -164,7 +165,7 @@ export function SupplierPaymentFormDialog({
         setUploading(true);
         try {
           const formData = new FormData();
-          formData.append("file", fileInput.files[0]);
+          formData.append("file", await compressPhoto(fileInput.files[0]), fileInput.files[0].name);
           const uploadRes = await fetch("/api/uploads", { method: "POST", body: formData });
           const uploadData = await uploadRes.json();
           if (!uploadRes.ok) throw new Error(uploadData.error ?? "Upload failed");

@@ -1,4 +1,5 @@
 "use client";
+import { compressPhoto } from "@/lib/compress-photo";
 
 import { useState, useRef, useEffect } from "react";
 import { Camera, X, Loader2, Truck } from "lucide-react";
@@ -107,7 +108,7 @@ export function VehicleCaptureSection({
     setUploading(true);
     try {
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append("file", await compressPhoto(file), file.name);
       const res = await fetch("/api/uploads", { method: "POST", body: formData });
       if (!res.ok) throw new Error("Upload failed");
       const data = await res.json();

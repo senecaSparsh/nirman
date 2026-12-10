@@ -1,4 +1,5 @@
 "use client";
+import { compressPhoto } from "@/lib/compress-photo";
 
 import { useRef, useState } from "react";
 import Image from "next/image";
@@ -46,7 +47,7 @@ export function MobileChequeFields({
     setUploading(true);
     try {
       const fd = new FormData();
-      fd.append("file", file);
+      fd.append("file", await compressPhoto(file), file.name);
       const res = await fetch("/api/uploads", { method: "POST", body: fd });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Upload failed");

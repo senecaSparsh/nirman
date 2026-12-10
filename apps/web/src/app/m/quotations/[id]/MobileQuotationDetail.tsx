@@ -1,4 +1,5 @@
 "use client";
+import { compressPhoto } from "@/lib/compress-photo";
 
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -1763,7 +1764,7 @@ function AddQuoteDialog({
     setUploading(true);
     try {
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append("file", await compressPhoto(file), file.name);
       const res = await fetch("/api/uploads", { method: "POST", body: formData });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Upload failed");

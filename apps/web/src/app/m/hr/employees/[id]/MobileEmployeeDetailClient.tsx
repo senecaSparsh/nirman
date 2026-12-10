@@ -1,4 +1,5 @@
 "use client";
+import { compressPhoto } from "@/lib/compress-photo";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -1894,7 +1895,7 @@ function PayrollHistoryRow({ p, canManagePayroll, _employeeId }: { p: PayrollIte
       if (proofFile && !uploadId) {
         setUploadingProof(true);
         const formData = new FormData();
-        formData.append("file", proofFile);
+        formData.append("file", await compressPhoto(proofFile), proofFile.name);
         const uploadRes = await fetch("/api/uploads", { method: "POST", body: formData });
         const uploadData = await uploadRes.json().catch(() => ({}));
         if (!uploadRes.ok) throw new Error(uploadData.error ?? "Failed to upload proof");

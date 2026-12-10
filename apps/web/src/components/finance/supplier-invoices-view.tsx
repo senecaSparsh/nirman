@@ -1,4 +1,5 @@
 "use client";
+import { compressPhoto } from "@/lib/compress-photo";
 
 import { useState, useEffect } from "react";
 import { useFetch } from "@/lib/use-fetch";
@@ -566,7 +567,7 @@ function InvoiceDocumentSection({
     try {
       // Step 1: Upload the file
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append("file", await compressPhoto(file), file.name);
       const uploadRes = await fetch("/api/uploads", { method: "POST", body: formData });
       const uploadData = await uploadRes.json();
       if (!uploadRes.ok) throw new Error(uploadData.error ?? "Upload failed");
@@ -727,7 +728,7 @@ function SupplierInvoiceFormDialog({
     setUploadingDoc(true);
     try {
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append("file", await compressPhoto(file), file.name);
       const res = await fetch("/api/uploads", { method: "POST", body: formData });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Upload failed");
