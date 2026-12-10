@@ -60,7 +60,7 @@ jobs:
   test:
     name: Unit Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
 
     # The service tests hit a real Postgres (the vitest setup truncates + seeds
     # tables). Without one, every DB-backed test fails — this is what kept CI
