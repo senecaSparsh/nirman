@@ -31,8 +31,6 @@ export default defineConfig({
     testTimeout: 30000,
     // Run tests sequentially (not in parallel) — they share a DB
     pool: "forks",
-    poolOptions: {
-      forks: { singleFork: true },
-    },
+    fileParallelism: false,
   },
 });
