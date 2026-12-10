@@ -67,9 +67,12 @@ export const POST = async (req: NextRequest) => {
     return json({ error: "Invalid JSON body." }, { status: 400 });
   }
 
-  // With SETUP_TOKEN set (any public deploy), only whoever holds it can claim the
-  // empty database. Without it, the first visitor to the URL becomes OWNER.
+  // With SETUP_TOKEN set, only whoever holds it can claim the empty database.
+  // Production refuses to bootstrap without it, so the first visitor can't become OWNER.
   const setupToken = process.env.SETUP_TOKEN;
+  if (!setupToken && process.env.NODE_ENV === "production") {
+    return json({ error: "Set SETUP_TOKEN on the server before creating the first owner." }, { status: 403 });
+  }
   if (setupToken && !tokenMatches(body.setupToken, setupToken)) {
     return json({ error: "Setup code is incorrect. Copy SETUP_TOKEN from the server's environment settings." }, { status: 403 });
   }

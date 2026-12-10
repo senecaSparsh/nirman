@@ -126,6 +126,18 @@ describe("POST /api/auth/bootstrap", () => {
     }
   });
 
+  it("refuses to bootstrap in production until SETUP_TOKEN is set", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      const body = { ownerName: "Test Owner", ownerEmail: "owner@test.com", ownerPassword: "password123", companyName: "Test Co" };
+      expect((await POST(makeRequest("/api/auth/bootstrap", { method: "POST", body }))).status).toBe(403);
+      vi.stubEnv("SETUP_TOKEN", "setup-code-123");
+      expect((await POST(makeRequest("/api/auth/bootstrap", { method: "POST", body: { ...body, setupToken: "setup-code-123" } }))).status).toBe(200);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("returns 400 when companyName is too short", async () => {
     const res = await POST(
       makeRequest("/api/auth/bootstrap", {
