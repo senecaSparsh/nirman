@@ -41,6 +41,12 @@ echo "Target: $APP_URL"
 [ -n "$CRON_SECRET" ] || echo "⚠️  CRON_SECRET is not set — /api/cron/* calls will 401"
 [ -n "$SCHEDULER_SECRET" ] || echo "⚠️  SCHEDULER_SECRET is not set — /api/workflow-scheduler calls will 401"
 
+SCHEDULER_ENABLED="${SCHEDULER_ENABLED:-true}"
+if [ "$SCHEDULER_ENABLED" != "true" ]; then
+  echo "[scheduler] PAUSED (SCHEDULER_ENABLED=$SCHEDULER_ENABLED): no reminders, digests, backups or notifications will run"
+  while :; do sleep 3600; done
+fi
+
 # curl is not in the alpine base image — install once at start.
 apk add --no-cache curl >/dev/null 2>&1 || true
 

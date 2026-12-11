@@ -110,9 +110,17 @@ run_backup() {
 
   # ── Uploads archive ──
   up_out="$BACKUP_DIR/uploads/uploads-$ts.tgz"
+  db_uploads=$(psql -h "$PGHOST" -U "$PGUSER" -d "$PGDATABASE" -tAc 'select count(*) from "Upload"' 2>/dev/null || echo 0)
   if tar -czf "$up_out" -C "$UPLOADS_SRC" . 2>/tmp/tar.err; then
-    size=$(du -h "$up_out" | cut -f1)
-    echo "[backup] OK   uploads → $up_out ($size)"
+    files=$(tar -tzf "$up_out" | grep -c -v '/$')
+    if [ "${db_uploads:-0}" -gt 0 ] && [ "$files" -eq 0 ]; then
+      echo "[backup] FAIL uploads: archive has no files but the database lists $db_uploads uploads"
+      status="fail"; notes="$notes uploads-empty;"
+      alert "uploads archive is EMPTY while the database lists $db_uploads uploads: files are NOT backed up"
+    else
+      size=$(du -h "$up_out" | cut -f1)
+      echo "[backup] OK   uploads → $up_out ($size, $files files)"
+    fi
   else
     echo "[backup] FAIL tar: $(cat /tmp/tar.err)"
     status="fail"; notes="$notes uploads-failed;"

@@ -176,6 +176,7 @@ services:
       APP_URL: http://web:3000
       CRON_SECRET: ${CRON_SECRET}
       SCHEDULER_SECRET: ${SCHEDULER_SECRET:-}
+      SCHEDULER_ENABLED: ${SCHEDULER_ENABLED:-true}
     volumes:
       - ./apps/web/scripts/scheduler.sh:/scheduler.sh:ro
     command: ["sh", "/scheduler.sh"]
